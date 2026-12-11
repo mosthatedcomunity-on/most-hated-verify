@@ -23,6 +23,8 @@ Web de verificación con Discord OAuth2, detección de VPN/proxy, entrega autom�
 6. Si en el callback se detecta VPN (por ejemplo, la activó entre el paso 2 y el 5), **no se asigna el rol** aunque haya autorizado.
 7. La web muestra el resultado final (`/callback.html?status=...`).
 
+> **Importante (VPN):** para poder enviar el DM, el bot primero añade al usuario al servidor aunque haya VPN. El rol **no** se entrega en ese caso. Por eso, configura los canales del servidor para que solo sean visibles con el rol `1505397545235386448`; así una persona con VPN no verá nada aunque se una.
+
 ### IDs ya configurados
 
 | Cosa | ID |
