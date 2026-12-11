@@ -1,0 +1,16 @@
+{
+  "name": "most-hated-verify",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Verificacion Discord OAuth con deteccion de VPN, rol automatico y registro de IPs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node scripts/dev-server.js",
+    "test": "node --test test",
+    "doctor": "node scripts/doctor.js",
+    "deploy": "vercel --prod"
+  }
+}
