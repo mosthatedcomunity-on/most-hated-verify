@@ -135,7 +135,7 @@ test('callback limpio: añade al servidor, da el rol y manda el DM', async () =>
   assert.equal(calls.add, 1);
   assert.equal(calls.role, 1);
   assert.equal(calls.dms.length, 1);
-  assert.equal(calls.dms[0].content, 'Estás blacklisteado del server.');
+  assert.equal(calls.dms[0].content, 'Te has verificado correctamente. Ya tienes acceso al servidor.');
   assert.equal(calls.logs.length, 1);
   assert.match(calls.logs[0].content, /Rol asignado/);
   assert.equal(calls.logs[0].embeds[0].title, 'Verificación completada');
@@ -149,7 +149,7 @@ test('callback con VPN: añade y manda DM, pero NO da el rol', async () => {
   assert.equal(calls.add, 1);
   assert.equal(calls.role, 0);
   assert.equal(calls.dms.length, 1);
-  assert.equal(calls.dms[0].content, 'Estás blacklisteado del server.');
+  assert.equal(calls.dms[0].content, 'No se pudo completar la verificación porque se detectó una VPN o proxy. Desactívalo y vuelve a intentarlo.');
   assert.match(calls.logs[0].content, /VPN detectada/);
   assert.equal(calls.logs[0].embeds[0].title, 'Verificación bloqueada');
 });
