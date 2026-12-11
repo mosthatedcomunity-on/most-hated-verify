@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import verifyHandler from './api/verify.js';
 import callbackHandler from './api/callback.js';
 import healthHandler from './api/health.js';
+import { startPresence, stopPresence } from './lib/presence.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const assetsDir = path.join(root, 'assets');
@@ -152,10 +153,17 @@ server.listen(port, host, () => {
   console.log(`  Escuchando en ${host}:${port}`);
   console.log(`  Redirect URI: ${process.env.OAUTH_REDIRECT_URI || `${base}/api/callback`}`);
   console.log('----------------------------------------------');
+
+  startPresence({
+    botToken: process.env.DISCORD_BOT_TOKEN || '',
+    guildId: process.env.DISCORD_GUILD_ID || '',
+    voiceChannelId: process.env.DISCORD_VOICE_CHANNEL_ID || ''
+  });
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
+    stopPresence();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 5000).unref();
   });

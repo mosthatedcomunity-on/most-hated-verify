@@ -99,9 +99,12 @@ OAUTH_REDIRECT_URI=https://most-hated-verify.fadehost.app/api/callback
 DISCORD_ROLE_ID=1505397545235386448
 DISCORD_LOG_CHANNEL_ID=1580727432795656352
 DISCORD_GUILD_ID=1496871517471113227
+DISCORD_VOICE_CHANNEL_ID=1505464163252572342
 DISCORD_WEBHOOK_VPN=https://ptb.discord.com/api/webhooks/...
 DISCORD_WEBHOOK_VERIFIED=https://ptb.discord.com/api/webhooks/...
 ```
+
+`DISCORD_VOICE_CHANNEL_ID` es opcional: si se define, el bot entra a ese canal de voz al arrancar y se mantiene conectado mientras el proceso siga vivo. `DISCORD_PRESENCE=0` desactiva el estado online y el canal de voz.
 
 Genera `SESSION_SECRET` con:
 
