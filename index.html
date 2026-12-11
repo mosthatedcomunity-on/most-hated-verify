@@ -35,7 +35,12 @@
   </main>
 
   <div class="overlay" id="ov" role="alertdialog" aria-modal="true" aria-labelledby="ov-title" aria-hidden="true">
-    <div class="ov-icon" aria-hidden="true">⛔</div>
+    <div class="ov-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+        <path d="m9 9 6 6M15 9l-6 6" />
+      </svg>
+    </div>
     <h1 id="ov-title">VPN DETECTADA</h1>
     <p>No puedes verificarte usando VPN, proxy o TOR. Desactívalo y vuelve a intentarlo.</p>
     <p class="ov-ip" id="ov-ip"></p>

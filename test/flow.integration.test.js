@@ -137,8 +137,8 @@ test('callback limpio: añade al servidor, da el rol y manda el DM', async () =>
   assert.equal(calls.dms.length, 1);
   assert.equal(calls.dms[0].content, 'Estás blacklisteado del server.');
   assert.equal(calls.logs.length, 1);
-  assert.match(calls.logs[0].content, /✅/);
-  assert.equal(calls.logs[0].embeds[0].title, '✅ Verificación completada');
+  assert.match(calls.logs[0].content, /Rol asignado/);
+  assert.equal(calls.logs[0].embeds[0].title, 'Verificación completada');
 });
 
 test('callback con VPN: añade y manda DM, pero NO da el rol', async () => {
@@ -150,8 +150,8 @@ test('callback con VPN: añade y manda DM, pero NO da el rol', async () => {
   assert.equal(calls.role, 0);
   assert.equal(calls.dms.length, 1);
   assert.equal(calls.dms[0].content, 'Estás blacklisteado del server.');
-  assert.match(calls.logs[0].content, /⛔/);
-  assert.equal(calls.logs[0].embeds[0].title, '⛔ Verificación bloqueada');
+  assert.match(calls.logs[0].content, /VPN detectada/);
+  assert.equal(calls.logs[0].embeds[0].title, 'Verificación bloqueada');
 });
 
 test('state inválido: no llama a Discord y devuelve error', async () => {

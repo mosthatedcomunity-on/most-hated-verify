@@ -31,15 +31,17 @@ body{display:flex;align-items:center;justify-content:center;position:relative}
 .overlay p{font-size:1.05rem;color:rgba(255,190,200,.88);max-width:360px;text-align:center;line-height:1.55}
 .overlay .ov-ip{margin-top:.8rem;font-size:.8rem;letter-spacing:.08em;color:rgba(255,120,140,.75);word-break:break-all}
 .overlay .retry{margin-top:1.8rem;font-size:.95rem;padding:.9rem 2.4rem;letter-spacing:.18em}
-.ov-icon{font-size:3.8rem;line-height:1;margin-bottom:1rem;filter:drop-shadow(0 0 24px rgba(255,26,60,.55))}
+.ov-icon{width:76px;height:76px;margin-bottom:1rem;color:#ff5a74;filter:drop-shadow(0 0 24px rgba(255,26,60,.55))}
+.ov-icon svg{width:100%;height:100%;display:block}
 @keyframes p{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.9;transform:scale(1.03)}}
 .foot{position:fixed;bottom:1.2rem;left:0;right:0;text-align:center;font-size:.6rem;letter-spacing:.28em;color:rgba(255,90,210,.28);z-index:35;text-transform:uppercase;font-family:Orbitron,sans-serif;pointer-events:none}
 .legal{margin-top:1.5rem;font-size:.62rem;line-height:1.6;color:rgba(255,180,255,.36);letter-spacing:.03em}
 .container.result{max-width:500px}
-.res-icon{font-size:3.4rem;line-height:1;margin-bottom:1rem;filter:drop-shadow(0 0 20px rgba(255,43,214,.45))}
-.res-icon.green{filter:drop-shadow(0 0 22px rgba(125,255,179,.6))}
-.res-icon.red{filter:drop-shadow(0 0 22px rgba(255,26,60,.6))}
-.res-icon.amber{filter:drop-shadow(0 0 22px rgba(255,190,80,.6))}
+.res-icon{width:58px;height:58px;margin:0 auto 1rem;color:#ff2bd6;filter:drop-shadow(0 0 20px rgba(255,43,214,.45))}
+.res-icon svg{width:100%;height:100%;display:block}
+.res-icon.green{color:#7dffb3;filter:drop-shadow(0 0 22px rgba(125,255,179,.6))}
+.res-icon.red{color:#ff6b7f;filter:drop-shadow(0 0 22px rgba(255,26,60,.6))}
+.res-icon.amber{color:#ffcf70;filter:drop-shadow(0 0 22px rgba(255,190,80,.6))}
 .res-title{font-family:Orbitron,sans-serif;font-size:clamp(1.35rem,5.5vw,2rem);font-weight:800;letter-spacing:.08em;color:#fff;margin:0.2rem 0 1rem;text-shadow:0 0 24px rgba(255,43,214,.5)}
 .res-title.green{color:#7dffb3;text-shadow:0 0 24px rgba(125,255,179,.5)}
 .res-title.red{color:#ff6b7f;text-shadow:0 0 24px rgba(255,26,60,.55)}
