@@ -8,9 +8,10 @@
     "node": ">=20"
   },
   "scripts": {
+    "start": "node server.js",
     "dev": "node scripts/dev-server.js",
     "test": "node --test test",
     "doctor": "node scripts/doctor.js",
-    "deploy": "vercel --prod"
+    "deploy": "git push origin main"
   }
 }
