@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getClientIp,
+  getClientIpCandidates,
   parseCookies,
   makeCookie,
   getQuery
@@ -18,6 +19,29 @@ test('prioriza cf-connecting-ip', () => {
 test('quita el puerto de IPv4 y los corchetes de IPv6', () => {
   assert.equal(getClientIp({ headers: { 'x-real-ip': '1.2.3.4:5555' } }), '1.2.3.4');
   assert.equal(getClientIp({ headers: { 'x-real-ip': '[2001:db8::1]:443' } }), '2001:db8::1');
+});
+
+test('convierte IPv4 mapeada, 6to4 y NAT64 a IPv4', () => {
+  assert.equal(getClientIp({ headers: { 'cf-connecting-ip': '::ffff:1.2.3.4' } }), '1.2.3.4');
+  assert.equal(getClientIp({ headers: { 'cf-connecting-ip': '2002:c000:0204::1' } }), '192.0.2.4');
+  assert.equal(getClientIp({ headers: { 'cf-connecting-ip': '64:ff9b::5.6.7.8' } }), '5.6.7.8');
+});
+
+test('lee el encabezado Forwarded', () => {
+  assert.equal(getClientIp({ headers: { forwarded: 'for="[2001:db8::1]:443";proto=https' } }), '2001:db8::1');
+});
+
+test('devuelve todos los candidatos sin duplicados', () => {
+  const candidates = getClientIpCandidates({
+    headers: {
+      'cf-connecting-ip': '1.2.3.4',
+      'x-forwarded-for': '1.2.3.4, 5.6.7.8',
+      'x-real-ip': '9.9.9.9'
+    },
+    socket: { remoteAddress: '10.0.0.5' }
+  });
+
+  assert.deepEqual(candidates, ['1.2.3.4', '9.9.9.9', '5.6.7.8', '10.0.0.5']);
 });
 
 test('parsea cookies', () => {

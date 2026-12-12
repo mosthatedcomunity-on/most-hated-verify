@@ -11,22 +11,33 @@ const cleanResult = {
   source: 'test',
   unknown: false,
   hosting: false,
-  verdict: 'clean'
+  verdict: 'clean',
+  status: 'started'
 };
 
 test('el log de IP usa un embed neutro y morado', () => {
   const payload = buildIpPayload(cleanResult);
 
-  assert.equal(payload.content, undefined);
+  assert.equal(payload.content, 'IP (IPv4): ||8.8.8.8|| · Verificación iniciada');
   assert.equal(payload.embeds.length, 1);
   assert.equal(payload.embeds[0].title, 'Nueva IP registrada');
   assert.equal(payload.embeds[0].color, 0x9b4dff);
+  assert.equal(payload.embeds[0].fields.find((field) => field.name.startsWith('IP')).value, '||8.8.8.8||');
   assert.doesNotMatch(JSON.stringify(payload), /blacklist/i);
 });
 
 test('el log de una VPN se marca en rojo', () => {
-  const payload = buildIpPayload({ ...cleanResult, vpn: true, verdict: 'vpn' });
+  const payload = buildIpPayload({ ...cleanResult, vpn: true, verdict: 'vpn', status: 'vpn' });
 
   assert.equal(payload.embeds[0].title, 'VPN detectada');
   assert.equal(payload.embeds[0].color, 0xff1a3c);
+  assert.match(payload.content, /Bloqueado por VPN/);
+});
+
+test('menciona al usuario cuando ya se conoce su identidad', () => {
+  const payload = buildIpPayload({ ...cleanResult, status: 'success' }, { id: 'user1' });
+
+  assert.match(payload.content, /^<@user1> · IP \(IPv4\): \|\|8\.8\.8\.8\|\| · Verificado$/);
+  assert.deepEqual(payload.allowed_mentions, { parse: [], users: ['user1'] });
+  assert.equal(payload.embeds[0].fields[0].name, 'Usuario');
 });

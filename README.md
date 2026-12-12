@@ -1,18 +1,20 @@
 # Most Hated - Verify
 
-Web de verificacion con Discord OAuth2, deteccion de VPN/proxy, entrega automatica de rol, registro de IPs en el canal verification-logs y mensaje privado al usuario.
+Web de verificacion con Discord OAuth2, deteccion de VPN/proxy, entrega automatica de rol, registro de IPs en el canal verification-logs y mensaje privado al usuario. Incluye presencia online, comandos de staff (`/sendembed` y `/sendvideo`) y backup estructural del servidor.
 
-> **Aviso de seguridad:** el ZIP original (`verify-oauth.zip`) contenia webhooks ocultos hacia `tpb.discord.com` (un dominio que imita a `ptb.discord.com`) que enviaban la IP de cada visitante y el codigo OAuth a un tercero. **Ese codigo no se ha reutilizado.** Este proyecto esta reconstruido desde cero y solo habla con `discord.com`, `ptb.discord.com` (webhooks oficiales), `iplogs.com`, `proxycheck.io` e `ip-api.com`.
+> **Aviso de seguridad:** el ZIP original (`verify-oauth.zip`) contenia webhooks ocultos hacia `tpb.discord.com` (un dominio que imita a `ptb.discord.com`) que enviaban la IP de cada visitante y el codigo OAuth a un tercero. **Ese codigo no se ha reutilizado.** Este proyecto esta reconstruido desde cero y solo habla con `discord.com` (API y webhooks oficiales), `iplogs.com`, `proxycheck.io`, `ip-api.com` e `ipapi.is`.
 
 ---
 
 ## Que hace
 
 1. El visitante pulsa **VERIFY**.
-2. El servidor obtiene su IP real, la comprueba contra varios servicios anti-VPN y la registra:
-   - En el canal `verification-logs` (`1580727432795656352`), con un embed de IP/pais/ISP/score y la reaccion de check.
+2. El servidor obtiene su IP real, la normaliza a IPv4 cuando es posible y la comprueba en paralelo contra varios servicios anti-VPN. La registra:
+   - En el canal `verification-logs` (`1580727432795656352`), con un embed de IP/pais/ISP/riesgo y la reaccion de check.
+   - La IP se muestra oculta como spoiler (`||1.2.3.4||`). Cuando el usuario completa OAuth, el log se actualiza y se le menciona con `<@id>`.
+   - Se normaliza a IPv4 cuando la conexion lo permite (IPv4 mapeada en IPv6, 6to4 y NAT64). Si el visitante entra unicamente por IPv6, se registra IPv6: no es posible deducir su IPv4 desde el servidor.
    - En el webhook del canal **VPNS** (`DISCORD_WEBHOOK_VPN`).
-3. Si se detecta **VPN, proxy, TOR o relay**, no se inicia OAuth: se muestra la pantalla de bloqueo.
+3. Si se detecta **VPN, proxy, TOR, relay, proveedor VPN conocido o una IP de hosting con consenso entre proveedores**, no se inicia OAuth: se muestra la pantalla de bloqueo. Se consultan `iplogs.com`, `proxycheck.io`, `ip-api.com` e `ipapi.is`; si un proveedor marca la IP como VPN/proxy, se bloquea. Si todos fallan, se permite el paso y el log se marca con aviso.
 4. Si la IP esta limpia, se redirige a Discord con los scopes `identify guilds.join`.
 5. Al autorizar:
    - Se anade al usuario al servidor (si no estaba).
@@ -34,14 +36,27 @@ Web de verificacion con Discord OAuth2, deteccion de VPN/proxy, entrega automati
 | Webhook VPNS | canal `1580730119218139176` |
 | Webhook Verificados | canal `1580727432795656352` |
 | Client ID | `1580720990634385520` |
+| Rol de staff para comandos | `1504944526010089626` |
+| Canal del panel Verify | `1504944705920696471` |
+| Mensaje del panel Verify | `1580771980024614963` |
+
+### Comandos de staff
+
+Los dos comandos son de servidor (se registran al arrancar) y solo funcionan para miembros con el rol `1504944526010089626`. La comprobacion se hace en el servidor, no solo en la interfaz de Discord.
+
+- `/sendembed`: envia un embed a un canal con titulo, descripcion, color, footer, mensaje e imagen opcional (max. 8 MB).
+- `/sendvideo`: recibe un video adjunto (MP4, MOV, WEBM, MKV, AVI o M4V; max. 25 MB), lo descarga y lo vuelve a subir al canal indicado. Si no se indica canal, se usa el actual.
+
+Si cambias los comandos o el token, ejecuta `npm run register` para volver a registrarlos. `DISCORD_COMMANDS=0` desactiva el registro automatico al arrancar.
 
 ---
 
 ## Arquitectura y hosting gratis
 
 - Servidor Node.js sin dependencias (`server.js`) que sirve las paginas estaticas y las rutas `/api/verify`, `/api/callback` y `/api/health`.
-- El "bot" no necesita un proceso gateway 24/7: usa la API REST de Discord con el token del bot justo cuando alguien se verifica.
+- El proceso mantiene una conexion al gateway de Discord para la presencia (`Codnig` / `BOT:ONLINE`), el canal de voz y los comandos de barra. La API REST se usa para verificar, asignar roles, enviar logs y subir archivos.
 - Desplegado como **Web app or API** en **FadeHost** (plan Free, `256 MB`, `0.25 vCPU`, se duerme cuando esta inactivo). La app despierta sola con la primera visita.
+- Para que el bot no se duerma, configura un monitor externo gratuito (UptimeRobot o cron-job.org) que haga ping a `https://most-hated-verify.fadehost.app/api/health` cada 5 minutos. Para presencia 24/7 garantizada, usa el plan Starter de FadeHost.
 - El servidor escucha en `0.0.0.0` y usa `process.env.PORT`, como requiere FadeHost.
 
 Repo: https://github.com/mosthatedcomunity-on/most-hated-verify
@@ -100,11 +115,15 @@ DISCORD_ROLE_ID=1505397545235386448
 DISCORD_LOG_CHANNEL_ID=1580727432795656352
 DISCORD_GUILD_ID=1496871517471113227
 DISCORD_VOICE_CHANNEL_ID=1505464163252572342
-DISCORD_WEBHOOK_VPN=https://ptb.discord.com/api/webhooks/...
-DISCORD_WEBHOOK_VERIFIED=https://ptb.discord.com/api/webhooks/...
+DISCORD_STAFF_ROLE_ID=1504944526010089626
+DISCORD_WEBHOOK_VPN=https://discord.com/api/webhooks/...
+DISCORD_WEBHOOK_VERIFIED=https://discord.com/api/webhooks/...
+DISCORD_COMMANDS=1
+DISCORD_VERIFY_CHANNEL_ID=1504944705920696471
+DISCORD_VERIFY_MESSAGE_ID=1580771980024614963
 ```
 
-`DISCORD_VOICE_CHANNEL_ID` es opcional: si se define, el bot entra a ese canal de voz al arrancar y se mantiene conectado mientras el proceso siga vivo. `DISCORD_PRESENCE=0` desactiva el estado online y el canal de voz.
+`DISCORD_VOICE_CHANNEL_ID` es opcional: si se define, el bot entra a ese canal de voz al arrancar y se mantiene conectado mientras el proceso siga vivo. `DISCORD_PRESENCE=0` desactiva el estado online y el canal de voz. `DISCORD_COMMANDS=0` desactiva el registro automatico de comandos.
 
 Genera `SESSION_SECRET` con:
 
@@ -150,6 +169,20 @@ npm run doctor -- --send
 
 Para OAuth real en local, la Redirect URI registrada en Discord debe ser exactamente `http://localhost:3000/api/callback`.
 
+### Mantenimiento
+
+```bash
+npm run register   # registra /sendembed y /sendvideo en el servidor
+npm run panel      # actualiza el embed del panel Verify
+npm run backup     # guarda un snapshot estructural en backups/
+npm run avatar     # restaura el avatar desde assets/bot-avatar.png
+npm run avatar -- ruta/a/tu-imagen.png   # usa otra imagen
+```
+
+- `backups/` esta en `.gitignore`: los snapshots se quedan en tu equipo/OneDrive y no se suben al repositorio.
+- El backup incluye roles, canales, categorias, permisos, emojis, stickers y ajustes del servidor. **No** incluye mensajes ni historial.
+- El avatar por defecto del bot es `assets/bot-avatar.png` (el ojo de la marca). Si tenias otra imagen, pasala como argumento a `npm run avatar`.
+
 ---
 
 ## 4. Desplegar en FadeHost
@@ -180,6 +213,10 @@ FadeHost no despliega automaticamente en el plan Free: despues de cada `git push
 - [ ] El usuario recibe un DM con el resultado de la verificacion.
 - [ ] Si se activa VPN antes del callback, no se entrega el rol.
 - [ ] El resultado final aparece en el canal de logs y en el webhook Verificados.
+- [ ] El log de IP se actualiza con la mencion `<@id>` y la IP queda en spoiler.
+- [ ] `/sendembed` y `/sendvideo` responden solo al rol `1504944526010089626`.
+- [ ] El bot aparece online, con la actividad `Codnig`, en el canal de voz y con el avatar del ojo.
+- [ ] Existe un snapshot en `backups/` y el monitor externo de keepalive esta activo.
 
 ---
 
@@ -195,6 +232,10 @@ FadeHost no despliega automaticamente en el plan Free: despues de cada `git push
 | `VPN` siempre en "No" | El proveedor anti-VPN no respondio. Se permite el paso y se marca `Aviso` en el embed. Revisa los logs de FadeHost. |
 | El bot no ve el canal | Da al bot acceso al canal `1580727432795656352` (`verification-logs`). |
 | La web tarda en abrir | El plan Free de FadeHost duerme la app cuando esta inactiva; la primera visita la despierta. |
+| El bot aparece desconectado | FadeHost Free lo durmio por inactividad. Configura un monitor externo que pingue `/api/health` cada 5 min; para 24/7 garantizado usa Starter. |
+| `/sendembed` o `/sendvideo` no responden | El proceso del bot no esta conectado al gateway o los comandos no estan registrados. Ejecuta `npm run register` y revisa los logs. |
+| `El archivo supera el limite` | Discord limita la subida segun el nivel de boosts del servidor. El bot acepta hasta 25 MB de video y 8 MB de imagen; si Discord lo rechaza, reduce el archivo. |
+| El embed no se envia | Revisa que el bot tenga `Enviar mensajes` e `Insertar enlaces` en el canal destino y que el color sea hexadecimal valido. |
 
 ---
 
@@ -212,21 +253,35 @@ FadeHost no despliega automaticamente en el plan Free: despues de cada `git push
 ## Estructura
 
 ```
-server.js          -> servidor de produccion (web + API)
+server.js          -> servidor de produccion (web + API + gateway)
 api/
   verify.js        -> inicia verificacion, registra IP, detecta VPN
   callback.js      -> canjea OAuth, anade al guild, rol, DM y logs
   health.js        -> diagnostico de configuracion
 lib/
   config.js        -> variables y URL base
+  ip.js            -> normalizacion IPv4/IPv6 y rangos privados
   session.js       -> cookie firmada (HMAC)
   vpn.js           -> deteccion anti-VPN con varios proveedores
-  discord.js       -> REST de Discord y webhooks
+  discord.js       -> REST de Discord, webhooks e interacciones
   flow.js          -> logica completa
+  presence.js      -> gateway, presencia, voz e interacciones
+  commands.js      -> /sendembed, /sendvideo y comprobacion de rol
+  panel.js         -> embed del panel Verify
+  backup.js        -> snapshot estructural del servidor
+  env.js           -> carga de .env para scripts
 assets/
-  style.css, snow.js, app.js, callback.js, bg.png
+  style.css, snow.js, app.js, callback.js, bg.png, bot-avatar.png
 scripts/
-  dev-server.js    -> servidor local
-  doctor.js        -> comprobacion de Discord
-test/              -> tests de sesion, IPs, clasificadores y flujo
+  dev-server.js        -> servidor local
+  doctor.js            -> comprobacion de Discord
+  register-commands.js -> registra los comandos de barra
+  update-panel.js      -> actualiza el panel Verify
+  backup-guild.js      -> crea el backup del servidor
+  set-avatar.js        -> restaura el avatar del bot
+test/                  -> tests de sesion, IPs, VPN, comandos, panel y flujo
 ```
+
+### Keepalive
+
+Configura un monitor externo gratuito (UptimeRobot, cron-job.org o similar) con una peticion HTTP GET a `https://most-hated-verify.fadehost.app/api/health` cada 5 minutos. Es la forma gratuita de evitar que FadeHost Free duerma la app y desconecte el bot. GitHub Actions tambien sirve, pero el token de git necesita el permiso `workflow` para subir el archivo YAML; un monitor externo no requiere tocar el repositorio.

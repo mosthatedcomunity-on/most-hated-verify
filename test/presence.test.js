@@ -5,8 +5,7 @@ import {
   buildIdentify,
   buildVoiceState,
   PRESENCE_ACTIVITY,
-  PRESENCE_STATE,
-  PRESENCE_ASSET
+  PRESENCE_STATE
 } from '../lib/presence.js';
 
 test('el estado del bot es online con la actividad y el texto pedidos', () => {
@@ -16,17 +15,19 @@ test('el estado del bot es online con la actividad y el texto pedidos', () => {
   assert.equal(presence.activities[0].type, 0);
   assert.equal(presence.activities[0].name, PRESENCE_ACTIVITY);
   assert.equal(presence.activities[0].state, PRESENCE_STATE);
-  assert.equal(presence.activities[0].assets.large_image, PRESENCE_ASSET);
+  assert.equal(presence.activities[0].assets, undefined);
+  assert.doesNotMatch(JSON.stringify(presence), /vscode/i);
 
   const custom = presence.activities.find((activity) => activity.type === 4);
   assert.equal(custom.state, PRESENCE_STATE);
 });
 
-test('identify incluye el token y el estado inicial', () => {
+test('identify incluye el token, el intent de guilds y el estado inicial', () => {
   const identify = buildIdentify('token-de-prueba');
 
   assert.equal(identify.op, 2);
   assert.equal(identify.d.token, 'token-de-prueba');
+  assert.equal(identify.d.intents, 1);
   assert.equal(identify.d.presence.status, 'online');
   assert.equal(identify.d.presence.activities[0].name, 'Codnig');
 });

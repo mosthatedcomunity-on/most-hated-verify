@@ -12,6 +12,10 @@
     "dev": "node scripts/dev-server.js",
     "test": "node --test test",
     "doctor": "node scripts/doctor.js",
+    "register": "node scripts/register-commands.js",
+    "panel": "node scripts/update-panel.js",
+    "backup": "node scripts/backup-guild.js",
+    "avatar": "node scripts/set-avatar.js",
     "deploy": "git push origin main"
   }
 }

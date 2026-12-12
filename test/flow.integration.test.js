@@ -9,7 +9,8 @@ const calls = {
   role: 0,
   reactions: 0,
   dms: [],
-  logs: []
+  logs: [],
+  edits: []
 };
 
 function resetCalls() {
@@ -18,6 +19,7 @@ function resetCalls() {
   calls.reactions = 0;
   calls.dms = [];
   calls.logs = [];
+  calls.edits = [];
 }
 
 async function readBody(req) {
@@ -86,6 +88,11 @@ const server = http.createServer(async (req, res) => {
     return json(200, { id: `log-message-${calls.logs.length}` });
   }
 
+  if (method === 'PATCH' && url.pathname.startsWith('/channels/log1/messages/')) {
+    calls.edits.push({ path: url.pathname, body });
+    return json(200, { id: url.pathname.split('/').pop() });
+  }
+
   if (method === 'PUT' && url.pathname.startsWith('/channels/log1/messages/') && url.pathname.includes('/reactions/')) {
     calls.reactions += 1;
     return empty();
@@ -112,8 +119,8 @@ process.env.TEST_IP = '';
 
 after(() => new Promise((resolve) => server.close(resolve)));
 
-function requestWithSession({ vpn, nonce, ip = '8.8.8.8' }) {
-  const session = signSession({ ip, vpn, nonce }, 'test-session-secret');
+function requestWithSession({ vpn, nonce, ip = '8.8.8.8', messageId = 'ip-log-1' }) {
+  const session = signSession({ ip, vpn, nonce, messageId }, 'test-session-secret');
   return {
     method: 'GET',
     url: `/api/callback?code=code1&state=${nonce}`,
@@ -139,6 +146,9 @@ test('callback limpio: añade al servidor, da el rol y manda el DM', async () =>
   assert.equal(calls.logs.length, 1);
   assert.match(calls.logs[0].content, /Rol asignado/);
   assert.equal(calls.logs[0].embeds[0].title, 'Verificación completada');
+  assert.equal(calls.edits.length, 1);
+  assert.match(calls.edits[0].body.content, /^<@user1> · IP \(IPv4\): \|\|8\.8\.8\.8\|\| · Verificado$/);
+  assert.equal(calls.edits[0].body.embeds[0].fields[0].value.includes('<@user1>'), true);
 });
 
 test('callback con VPN: añade y manda DM, pero NO da el rol', async () => {
@@ -152,6 +162,9 @@ test('callback con VPN: añade y manda DM, pero NO da el rol', async () => {
   assert.equal(calls.dms[0].content, 'No se pudo completar la verificación porque se detectó una VPN o proxy. Desactívalo y vuelve a intentarlo.');
   assert.match(calls.logs[0].content, /VPN detectada/);
   assert.equal(calls.logs[0].embeds[0].title, 'Verificación bloqueada');
+  assert.equal(calls.edits.length, 1);
+  assert.match(calls.edits[0].body.content, /^<@user1> · IP \(IPv4\): \|\|8\.8\.8\.8\|\| · Bloqueado por VPN$/);
+  assert.equal(calls.edits[0].body.embeds[0].title, 'VPN detectada');
 });
 
 test('state inválido: no llama a Discord y devuelve error', async () => {
@@ -170,4 +183,19 @@ test('state inválido: no llama a Discord y devuelve error', async () => {
   assert.equal(result.location, '/callback.html?status=error');
   assert.equal(calls.add, 0);
   assert.equal(calls.role, 0);
+  assert.equal(calls.edits.length, 0);
+});
+
+test('si falta el messageId, crea un log nuevo con la mención del usuario', async () => {
+  resetCalls();
+  const result = await finishVerification(requestWithSession({
+    vpn: false,
+    nonce: 'state-no-message',
+    messageId: null
+  }));
+
+  assert.equal(result.location, '/callback.html?status=success');
+  assert.equal(calls.logs.length, 2);
+  assert.match(calls.logs[0].content, /^<@user1> · IP \(IPv4\): \|\|8\.8\.8\.8\|\| · Verificado$/);
+  assert.match(calls.logs[1].content, /Rol asignado/);
 });

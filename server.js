@@ -6,6 +6,7 @@ import verifyHandler from './api/verify.js';
 import callbackHandler from './api/callback.js';
 import healthHandler from './api/health.js';
 import { startPresence, stopPresence } from './lib/presence.js';
+import { registerCommands } from './lib/commands.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const assetsDir = path.join(root, 'assets');
@@ -159,6 +160,12 @@ server.listen(port, host, () => {
     guildId: process.env.DISCORD_GUILD_ID || '',
     voiceChannelId: process.env.DISCORD_VOICE_CHANNEL_ID || ''
   });
+
+  if (process.env.DISCORD_COMMANDS !== '0' && process.env.DISCORD_BOT_TOKEN) {
+    registerCommands().catch((error) => {
+      console.error('[commands] no se pudieron registrar los comandos:', error.message);
+    });
+  }
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
