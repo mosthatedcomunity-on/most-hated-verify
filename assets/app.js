@@ -9,6 +9,52 @@
 
   if (!button || !status) return;
 
+  // El servidor puede ver la conexion por IPv6. Estos servicios solo tienen
+  // registro A, asi que obligan al navegador a revelar su IPv4 publica.
+  const IPV4_ENDPOINTS = ['https://ipv4.icanhazip.com/', 'https://v4.ident.me/'];
+
+  function isIpv4(value) {
+    const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(value || '').trim());
+    return Boolean(match) && match.slice(1).every((part) => Number(part) <= 255);
+  }
+
+  function fetchText(url, timeoutMs) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+
+    return fetch(url, {
+      mode: 'cors',
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: controller.signal
+    }).then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.text();
+    }).finally(() => window.clearTimeout(timer));
+  }
+
+  async function discoverIpv4() {
+    for (const url of IPV4_ENDPOINTS) {
+      try {
+        const value = (await fetchText(url, 2500)).trim();
+        if (isIpv4(value)) return value;
+      } catch {
+        // Probar el siguiente servicio.
+      }
+    }
+    return null;
+  }
+
+  function withTimeout(promise, ms, fallback) {
+    return Promise.race([
+      promise,
+      new Promise((resolve) => window.setTimeout(() => resolve(fallback), ms))
+    ]);
+  }
+
+  const clientIpv4Promise = discoverIpv4();
+
   function show(message, kind) {
     status.className = `status show${kind ? ` ${kind}` : ''}`;
     status.textContent = message;
@@ -32,11 +78,15 @@
     show('Comprobando IP y conexión...');
 
     try {
+      const clientIpv4 = await withTimeout(clientIpv4Promise, 2500, null);
+      const headers = { Accept: 'application/json' };
+      if (clientIpv4) headers['X-Client-IPv4'] = clientIpv4;
+
       const response = await fetch('/api/verify', {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
-        headers: { Accept: 'application/json' }
+        headers
       });
 
       let data;

@@ -11,12 +11,21 @@ import {
   looksLikeVpnProvider,
   looksLikeHostingProvider
 } from '../lib/vpn.js';
+import { isPublicIpv4 } from '../lib/ip.js';
 
 test('normaliza IPv4 mapeada en IPv6', () => {
   assert.equal(normalizeIp('::ffff:1.2.3.4'), '1.2.3.4');
   assert.equal(normalizeIp('[2001:db8::1]:443'), '2001:db8::1');
   assert.equal(normalizeIp('2002:c000:0204::1'), '192.0.2.4');
   assert.equal(normalizeIp('64:ff9b::5.6.7.8'), '5.6.7.8');
+});
+
+test('acepta solo IPv4 publicas del cliente', () => {
+  assert.equal(isPublicIpv4('8.8.8.8'), true);
+  assert.equal(isPublicIpv4('::ffff:1.2.3.4'), true);
+  assert.equal(isPublicIpv4('192.168.1.10'), false);
+  assert.equal(isPublicIpv4('127.0.0.1'), false);
+  assert.equal(isPublicIpv4('2601:58a:8505:7ad0::1'), false);
 });
 
 test('detecta rangos privados', () => {

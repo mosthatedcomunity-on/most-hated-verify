@@ -122,7 +122,8 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      sendFile(res, filePath, 'public, max-age=3600');
+      const extension = path.extname(filePath).toLowerCase();
+      sendFile(res, filePath, extension === '.js' ? 'no-cache' : 'public, max-age=3600');
       return;
     }
 

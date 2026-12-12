@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   getClientIp,
   getClientIpCandidates,
+  getHeader,
   parseCookies,
   makeCookie,
   getQuery
@@ -42,6 +43,12 @@ test('devuelve todos los candidatos sin duplicados', () => {
   });
 
   assert.deepEqual(candidates, ['1.2.3.4', '9.9.9.9', '5.6.7.8', '10.0.0.5']);
+});
+
+test('lee encabezados personalizados y arrays', () => {
+  assert.equal(getHeader({ headers: { 'x-client-ipv4': '1.2.3.4' } }, 'X-Client-IPv4'), '1.2.3.4');
+  assert.equal(getHeader({ headers: { 'x-client-ipv4': ['1.2.3.4', '5.6.7.8'] } }, 'x-client-ipv4'), '1.2.3.4');
+  assert.equal(getHeader({ headers: {} }, 'x-client-ipv4'), null);
 });
 
 test('parsea cookies', () => {
