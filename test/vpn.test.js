@@ -68,26 +68,42 @@ test('clasifica proxycheck', () => {
   assert.equal(result.country, 'US');
 });
 
-test('clasifica ip-api', () => {
+test('clasifica ip-api y extrae la ubicacion aproximada', () => {
   const result = classifyIpApi({
     status: 'success',
     proxy: true,
     countryCode: 'DE',
-    isp: 'Hosting GmbH'
+    isp: 'Hosting GmbH',
+    city: 'Berlin',
+    regionName: 'Berlin',
+    lat: 52.52437,
+    lon: 13.41053
   });
   assert.equal(result.vpn, true);
   assert.equal(result.country, 'DE');
+  assert.equal(result.city, 'Berlin');
+  assert.equal(result.region, 'Berlin');
+  assert.equal(result.lat, 52.52437);
+  assert.equal(result.lon, 13.41053);
 });
 
-test('clasifica ipapi.is', () => {
+test('clasifica ipapi.is y extrae la ubicacion aproximada', () => {
   const result = classifyIpapiIs({
     ip: '1.2.3.4',
     is_vpn: true,
     country_code: 'NL',
-    company: 'VPN Provider'
+    company: 'VPN Provider',
+    city: 'Amsterdam',
+    region: 'North Holland',
+    lat: 52.3676,
+    lon: 4.9041
   });
   assert.equal(result.vpn, true);
   assert.equal(result.country, 'NL');
+  assert.equal(result.city, 'Amsterdam');
+  assert.equal(result.region, 'North Holland');
+  assert.equal(result.lat, 52.3676);
+  assert.equal(result.lon, 4.9041);
 });
 
 test('combina proveedores y bloquea si uno detecta VPN', () => {
@@ -112,14 +128,29 @@ test('bloquea hosting cuando hay consenso de proveedores', () => {
   assert.equal(result.reasons.length > 0, true);
 });
 
-test('no bloquea una IP residencial limpia', () => {
+test('no bloquea una IP residencial limpia y conserva su ubicacion', () => {
   const result = combineChecks([
-    { source: 'ip-api', vpn: false, country: 'ES', isp: 'Movistar', score: null, hosting: false },
+    {
+      source: 'ip-api',
+      vpn: false,
+      country: 'ES',
+      isp: 'Movistar',
+      score: null,
+      hosting: false,
+      city: 'Madrid',
+      region: 'Madrid',
+      lat: 40.4168,
+      lon: -3.7038
+    },
     { source: 'proxycheck', vpn: false, country: 'ES', isp: 'Movistar', score: 0, hosting: false }
   ]);
 
   assert.equal(result.vpn, false);
   assert.equal(result.score, 0);
+  assert.equal(result.city, 'Madrid');
+  assert.equal(result.region, 'Madrid');
+  assert.equal(result.lat, 40.4168);
+  assert.equal(result.lon, -3.7038);
 });
 
 test('marca unknown si no hay proveedores', () => {
@@ -127,6 +158,8 @@ test('marca unknown si no hay proveedores', () => {
 
   assert.equal(result.unknown, true);
   assert.equal(result.vpn, false);
+  assert.equal(result.lat, null);
+  assert.equal(result.lon, null);
 });
 
 test('detecta proveedores VPN y de hosting por nombre', () => {

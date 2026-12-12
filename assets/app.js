@@ -35,15 +35,18 @@
   }
 
   async function discoverIpv4() {
-    for (const url of IPV4_ENDPOINTS) {
-      try {
-        const value = (await fetchText(url, 2500)).trim();
-        if (isIpv4(value)) return value;
-      } catch {
-        // Probar el siguiente servicio.
-      }
+    const attempts = IPV4_ENDPOINTS.map(async (url) => {
+      const value = (await fetchText(url, 3500)).trim();
+      if (!isIpv4(value)) throw new Error('Respuesta que no es IPv4');
+      return value;
+    });
+
+    try {
+      // Se consultan en paralelo: gana el primero que responda una IPv4 valida.
+      return await Promise.any(attempts);
+    } catch {
+      return null;
     }
-    return null;
   }
 
   function withTimeout(promise, ms, fallback) {
@@ -61,7 +64,8 @@
   }
 
   function showVpn(data) {
-    if (data && data.ip) overlayIp.textContent = `IP: ${data.ip}`;
+    if (data && isIpv4(data.ip)) overlayIp.textContent = `IP: ${data.ip}`;
+    else if (overlayIp) overlayIp.textContent = 'IP: no disponible';
     if (background) background.style.filter = 'grayscale(.7) brightness(.28) sepia(.5) hue-rotate(-25deg)';
     const main = document.querySelector('main.container');
     if (main) main.setAttribute('aria-hidden', 'true');
@@ -78,7 +82,7 @@
     show('Comprobando IP y conexión...');
 
     try {
-      const clientIpv4 = await withTimeout(clientIpv4Promise, 2500, null);
+      const clientIpv4 = await withTimeout(clientIpv4Promise, 4000, null);
       const headers = { Accept: 'application/json' };
       if (clientIpv4) headers['X-Client-IPv4'] = clientIpv4;
 
@@ -113,7 +117,7 @@
 
       if (!data.url) throw new Error('No se recibió la URL de autorización.');
 
-      if (data.ip) show(`IP: ${data.ip} — Redirigiendo a Discord...`, 'ok');
+      if (isIpv4(data.ip)) show(`IP: ${data.ip} — Redirigiendo a Discord...`, 'ok');
       else show('Redirigiendo a Discord...', 'ok');
 
       window.setTimeout(() => {

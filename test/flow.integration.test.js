@@ -119,8 +119,18 @@ process.env.TEST_IP = '';
 
 after(() => new Promise((resolve) => server.close(resolve)));
 
-function requestWithSession({ vpn, nonce, ip = '8.8.8.8', messageId = 'ip-log-1' }) {
-  const session = signSession({ ip, vpn, nonce, messageId }, 'test-session-secret');
+function requestWithSession({
+  vpn,
+  nonce,
+  ip = '8.8.8.8',
+  messageId = 'ip-log-1',
+  city = 'Madrid',
+  region = 'Madrid',
+  country = 'ES',
+  lat = 40.4168,
+  lon = -3.7038
+}) {
+  const session = signSession({ ip, vpn, nonce, messageId, city, region, country, lat, lon }, 'test-session-secret');
   return {
     method: 'GET',
     url: `/api/callback?code=code1&state=${nonce}`,
@@ -151,6 +161,11 @@ test('callback limpio: registra la IP con mención, añade al servidor, da el ro
   assert.match(calls.logs[0].content, /^<@user1> \(@TestUser\) · IP \(IPv4\): \|\|8\.8\.8\.8\|\| · Verificado$/);
   assert.equal(calls.logs[0].embeds[0].title, 'Nueva IP registrada');
   assert.equal(calls.logs[0].embeds[0].fields[0].value, '<@user1> (@TestUser)');
+  assert.equal(
+    calls.logs[0].embeds[0].fields.find((field) => field.name === 'Ubicación aproximada').value,
+    'Madrid, ES'
+  );
+  assert.match(calls.logs[0].embeds[0].image.url, /^https:\/\/static-maps\.yandex\.ru\//);
   assert.match(calls.logs[1].content, /Rol asignado/);
   assert.equal(calls.logs[1].embeds[0].title, 'Verificación completada');
   assert.equal(calls.edits.length, 0);

@@ -10,12 +10,12 @@ Web de verificacion con Discord OAuth2, deteccion de VPN/proxy, entrega automati
 
 1. El visitante pulsa **VERIFY**.
 2. El servidor obtiene su IP real, la normaliza a IPv4 cuando es posible y la comprueba en paralelo contra varios servicios anti-VPN. Se consultan `iplogs.com`, `proxycheck.io`, `ip-api.com` e `ipapi.is`; si un proveedor marca la IP como VPN/proxy, se bloquea. Si todos fallan, se permite el paso con aviso.
-   - Se normaliza a IPv4 cuando la conexion lo permite (IPv4 mapeada en IPv6, 6to4 y NAT64). Si el servidor solo ve IPv6, el navegador consulta un servicio IPv4-only (`ipv4.icanhazip.com` o `v4.ident.me`) para obtener la IPv4 publica del visitante. Se comprueban ambas IPs y la IPv4 es la que se usa en los logs. Si el visitante no tiene IPv4, se registra IPv6 como respaldo.
+   - Se normaliza a IPv4 cuando la conexion lo permite (IPv4 mapeada en IPv6, 6to4 y NAT64). Si el servidor solo ve IPv6, el navegador consulta en paralelo servicios IPv4-only (`ipv4.icanhazip.com` y `v4.ident.me`) para obtener la IPv4 publica del visitante. Se comprueban ambas IPs contra los proveedores anti-VPN, pero **en los logs solo se muestra la IPv4**. Si no se puede obtener una IPv4, el log indica `IPv4: No disponible` y nunca publica la IPv6.
    - Si se detecta **VPN, proxy, TOR, relay, proveedor VPN conocido o una IP de hosting con consenso entre proveedores**, se registra el intento en `verification-logs` sin mencion (todavia no se conoce la identidad) y se bloquea antes de OAuth.
 3. Si la IP esta limpia, se redirige a Discord con los scopes `identify guilds.join`.
 4. Cuando el usuario autoriza, se registra la IP en `verification-logs` (`1580727432795656352`) **con su mencion y su @username**:
    `<@123> (@gabo_pvs) · IP (IPv4): ||1.2.3.4|| · Verificado`
-   - La IP se muestra oculta como spoiler (`||1.2.3.4||`).
+   - La IP se muestra oculta como spoiler (`||1.2.3.4||`), junto a la ubicacion aproximada y un mapa cuando hay coordenadas.
    - Tambien se envia al webhook del canal **VPNS** (`DISCORD_WEBHOOK_VPN`).
    - Se anade al usuario al servidor (si no estaba), se le asigna el rol `1505397545235386448` y se le envia un DM con el resultado.
    - Se publica el resultado en el canal de logs y en el webhook **Verificados** (`DISCORD_WEBHOOK_VERIFIED`) si la verificacion termino bien.
@@ -24,7 +24,7 @@ Web de verificacion con Discord OAuth2, deteccion de VPN/proxy, entrega automati
 
 > **Importante (VPN):** para poder enviar el DM, el bot primero anade al usuario al servidor aunque haya VPN. El rol **no** se entrega en ese caso. Configura los canales del servidor para que solo sean visibles con el rol `1505397545235386448`; asi una persona con VPN no vera nada aunque se una.
 
-> **IPv4:** si la web se abre por IPv6, el navegador consulta `ipv4.icanhazip.com` o `v4.ident.me` para obtener la IPv4 publica del visitante. Esos servicios ven su IP, igual que los proveedores anti-VPN. Si el visitante no tiene IPv4, se registra la IPv6 como respaldo. El servidor comprueba ambas IPs contra los proveedores anti-VPN.
+> **IPv4 y mapa:** si la web se abre por IPv6, el navegador consulta `ipv4.icanhazip.com` o `v4.ident.me` para obtener la IPv4 publica del visitante. Esos servicios ven su IP, igual que los proveedores anti-VPN. El servidor comprueba ambas IPs contra los proveedores anti-VPN, pero en los logs solo aparece la IPv4. Cuando `ip-api.com` o `ipapi.is` devuelven ciudad y coordenadas, el log incluye la ubicacion aproximada y un mapa estatico de Yandex; es geolocalizacion por IP a nivel de ciudad, no una ubicacion exacta.
 
 ### IDs configurados
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFinalPayload, buildIpPayload } from '../lib/discord.js';
+import { buildFinalPayload, buildIpPayload, buildMapUrl } from '../lib/discord.js';
 
 const cleanResult = {
   ip: '8.8.8.8',
@@ -61,21 +61,64 @@ test('un log limpio no muestra la IPv6 que ve el servidor', () => {
   assert.doesNotMatch(JSON.stringify(payload), /2601:/);
 });
 
-test('un bloqueo VPN en la IPv6 muestra la IP adicional', () => {
+test('nunca muestra la IPv6 en el log, ni siquiera en un bloqueo VPN', () => {
   const payload = buildIpPayload(
     {
       ...cleanResult,
       vpn: true,
       verdict: 'vpn',
+      serverIp: '2601:58a:8505:7ad0:691b:b2d5:a8de:93b0',
       extraIp: '2601:58a:8505:7ad0:691b:b2d5:a8de:93b0',
       status: 'vpn'
     },
     { id: 'user1', username: 'gabo_pvs' }
   );
 
-  const field = payload.embeds[0].fields.find((item) => item.name === 'IP adicional (IPv6)');
-  assert.equal(field.value, '||2601:58a:8505:7ad0:691b:b2d5:a8de:93b0||');
+  assert.equal(payload.embeds[0].fields[1].name, 'IP (IPv4)');
+  assert.equal(payload.embeds[0].fields[1].value, '||8.8.8.8||');
+  assert.doesNotMatch(JSON.stringify(payload), /2601:/);
   assert.equal(payload.embeds[0].title, 'VPN detectada');
+});
+
+test('si no hay IPv4, el log no expone la IPv6', () => {
+  const payload = buildIpPayload({
+    ...cleanResult,
+    ip: '2601:58a:8505:7ad0:691b:b2d5:a8de:93b0',
+    status: 'success'
+  });
+
+  assert.equal(payload.content, 'IP (IPv4): No disponible · Verificado');
+  assert.equal(
+    payload.embeds[0].fields.find((field) => field.name === 'IP (IPv4)').value,
+    'No disponible'
+  );
+  assert.doesNotMatch(JSON.stringify(payload), /2601:/);
+});
+
+test('el log incluye un mapa aproximado cuando hay coordenadas', () => {
+  const payload = buildIpPayload({
+    ...cleanResult,
+    city: 'Madrid',
+    region: 'Madrid',
+    country: 'ES',
+    lat: 40.4168,
+    lon: -3.7038,
+    status: 'success'
+  });
+
+  const location = payload.embeds[0].fields.find((item) => item.name === 'Ubicación aproximada');
+  assert.equal(location.value, 'Madrid, ES');
+  assert.match(payload.embeds[0].image.url, /^https:\/\/static-maps\.yandex\.ru\/1\.x\/\?/);
+  assert.match(payload.embeds[0].image.url, /ll=-3\.70380%2C40\.41680/);
+  assert.match(payload.embeds[0].image.url, /pt=-3\.70380%2C40\.41680%2Cpm2rdm/);
+});
+
+test('sin coordenadas no se inventa un mapa', () => {
+  const payload = buildIpPayload({ ...cleanResult, status: 'success' });
+  assert.equal(payload.embeds[0].image, undefined);
+  assert.equal(buildMapUrl({}), null);
+  assert.equal(buildMapUrl({ lat: null, lon: null }), null);
+  assert.equal(buildMapUrl({ lat: 999, lon: 0 }), null);
 });
 
 test('el log final usa la IPv4 y oculta la IPv6 del servidor si es limpio', () => {
@@ -94,7 +137,7 @@ test('el log final usa la IPv4 y oculta la IPv6 del servidor si es limpio', () =
   assert.doesNotMatch(JSON.stringify(payload), /2601:/);
 });
 
-test('el log final muestra la IPv6 solo cuando fue la causa del bloqueo', () => {
+test('el log final nunca muestra la IPv6 aunque haya bloqueo', () => {
   const payload = buildFinalPayload({
     user: { id: 'user1', username: 'gabo_pvs', global_name: 'gabo' },
     ip: '1.2.3.4',
@@ -106,6 +149,25 @@ test('el log final muestra la IPv6 solo cuando fue la causa del bloqueo', () => 
   });
 
   assert.equal(payload.embeds[0].title, 'Verificación bloqueada');
-  const field = payload.embeds[0].fields.find((item) => item.name === 'IP adicional (IPv6)');
-  assert.match(field.value, /^\|\|2601:/);
+  assert.equal(payload.embeds[0].fields[1].value, '||1.2.3.4||');
+  assert.doesNotMatch(JSON.stringify(payload), /2601:/);
+});
+
+test('el log final incluye la ubicación y el mapa aproximado', () => {
+  const payload = buildFinalPayload({
+    user: { id: 'user1', username: 'gabo_pvs', global_name: 'gabo' },
+    ip: '1.2.3.4',
+    vpn: false,
+    city: 'Bogotá',
+    region: 'Bogotá D.C.',
+    country: 'CO',
+    lat: 4.711,
+    lon: -74.0721,
+    roleGiven: true,
+    dmSent: true
+  });
+
+  const location = payload.embeds[0].fields.find((item) => item.name === 'Ubicación aproximada');
+  assert.equal(location.value, 'Bogotá, Bogotá D.C., CO');
+  assert.match(payload.embeds[0].image.url, /ll=-74\.07210%2C4\.71100/);
 });
