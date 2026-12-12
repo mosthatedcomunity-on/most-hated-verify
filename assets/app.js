@@ -82,7 +82,12 @@
       const headers = { Accept: 'application/json' };
       if (clientIpv4) headers['X-Client-IPv4'] = clientIpv4;
 
-      const response = await fetch('/api/verify', {
+      // Se envia tambien en la query por si el proxy elimina el encabezado.
+      const verifyUrl = clientIpv4
+        ? `/api/verify?ipv4=${encodeURIComponent(clientIpv4)}`
+        : '/api/verify';
+
+      const response = await fetch(verifyUrl, {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',

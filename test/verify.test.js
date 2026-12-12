@@ -5,10 +5,10 @@ import { verifySession } from '../lib/session.js';
 
 const SECRET = 'test-verify-secret';
 
-function request(headers = {}) {
+function request(headers = {}, url = '/api/verify') {
   return {
     method: 'POST',
-    url: '/api/verify',
+    url,
     headers: {
       host: 'localhost:3000',
       'x-forwarded-for': '2601:58a:8505:7ad0:691b:b2d5:a8de:93b0',
@@ -38,6 +38,11 @@ test('usa la IPv4 publica que aporta el navegador aunque el servidor vea IPv6', 
   assert.equal(result.body.ip, '1.2.3.4');
   assert.equal(session.ip, '1.2.3.4');
   assert.equal(session.serverIp, '2601:58a:8505:7ad0:691b:b2d5:a8de:93b0');
+});
+
+test('usa la IPv4 de la query si el proxy elimina el encabezado', async () => {
+  const result = await startVerification(request({}, '/api/verify?ipv4=5.6.7.8'));
+  assert.equal(result.body.ip, '5.6.7.8');
 });
 
 test('ignora una IPv4 privada enviada por el cliente', async () => {
