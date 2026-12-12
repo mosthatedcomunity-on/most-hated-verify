@@ -9,20 +9,18 @@ Web de verificacion con Discord OAuth2, deteccion de VPN/proxy, entrega automati
 ## Que hace
 
 1. El visitante pulsa **VERIFY**.
-2. El servidor obtiene su IP real, la normaliza a IPv4 cuando es posible y la comprueba en paralelo contra varios servicios anti-VPN. La registra:
-   - En el canal `verification-logs` (`1580727432795656352`), con un embed de IP/pais/ISP/riesgo y la reaccion de check.
-   - La IP se muestra oculta como spoiler (`||1.2.3.4||`). Cuando el usuario completa OAuth, el log se actualiza y se le menciona con `<@id>`.
+2. El servidor obtiene su IP real, la normaliza a IPv4 cuando es posible y la comprueba en paralelo contra varios servicios anti-VPN. Se consultan `iplogs.com`, `proxycheck.io`, `ip-api.com` e `ipapi.is`; si un proveedor marca la IP como VPN/proxy, se bloquea. Si todos fallan, se permite el paso con aviso.
    - Se normaliza a IPv4 cuando la conexion lo permite (IPv4 mapeada en IPv6, 6to4 y NAT64). Si el visitante entra unicamente por IPv6, se registra IPv6: no es posible deducir su IPv4 desde el servidor.
-   - En el webhook del canal **VPNS** (`DISCORD_WEBHOOK_VPN`).
-3. Si se detecta **VPN, proxy, TOR, relay, proveedor VPN conocido o una IP de hosting con consenso entre proveedores**, no se inicia OAuth: se muestra la pantalla de bloqueo. Se consultan `iplogs.com`, `proxycheck.io`, `ip-api.com` e `ipapi.is`; si un proveedor marca la IP como VPN/proxy, se bloquea. Si todos fallan, se permite el paso y el log se marca con aviso.
-4. Si la IP esta limpia, se redirige a Discord con los scopes `identify guilds.join`.
-5. Al autorizar:
-   - Se anade al usuario al servidor (si no estaba).
-   - Se le asigna el rol `1505397545235386448`.
-   - Se le envia un DM con el resultado de la verificacion.
+   - Si se detecta **VPN, proxy, TOR, relay, proveedor VPN conocido o una IP de hosting con consenso entre proveedores**, se registra el intento en `verification-logs` sin mencion (todavia no se conoce la identidad) y se bloquea antes de OAuth.
+3. Si la IP esta limpia, se redirige a Discord con los scopes `identify guilds.join`.
+4. Cuando el usuario autoriza, se registra la IP en `verification-logs` (`1580727432795656352`) **con su mencion y su @username**:
+   `<@123> (@gabo_pvs) · IP (IPv4): ||1.2.3.4|| · Verificado`
+   - La IP se muestra oculta como spoiler (`||1.2.3.4||`).
+   - Tambien se envia al webhook del canal **VPNS** (`DISCORD_WEBHOOK_VPN`).
+   - Se anade al usuario al servidor (si no estaba), se le asigna el rol `1505397545235386448` y se le envia un DM con el resultado.
    - Se publica el resultado en el canal de logs y en el webhook **Verificados** (`DISCORD_WEBHOOK_VERIFIED`) si la verificacion termino bien.
-6. Si en el callback se detecta VPN (por ejemplo, la activo entre el paso 2 y el 5), **no se asigna el rol** aunque haya autorizado.
-7. La web muestra el resultado final (`/callback.html?status=...`).
+5. Si en el callback se detecta VPN (por ejemplo, la activo entre el paso 2 y el 4), **no se asigna el rol** aunque haya autorizado.
+6. La web muestra el resultado final (`/callback.html?status=...`).
 
 > **Importante (VPN):** para poder enviar el DM, el bot primero anade al usuario al servidor aunque haya VPN. El rol **no** se entrega en ese caso. Configura los canales del servidor para que solo sean visibles con el rol `1505397545235386448`; asi una persona con VPN no vera nada aunque se una.
 
@@ -206,7 +204,7 @@ FadeHost no despliega automaticamente en el plan Free: despues de cada `git push
 ## 5. Checklist
 
 - [ ] `/api/health` devuelve `ok: true`.
-- [ ] Al pulsar VERIFY aparece una IP registrada en `verification-logs` y en el webhook VPNS, con la reaccion de check.
+- [ ] Al completar VERIFY, la IP aparece en `verification-logs` y en el webhook VPNS, con la mencion `<@id> (@usuario)` y la reaccion de check.
 - [ ] Con VPN activa, la web muestra **VPN DETECTADA** y no se abre Discord.
 - [ ] Sin VPN, Discord pide autorizacion con `identify guilds.join`.
 - [ ] Tras autorizar, el usuario recibe el rol `1505397545235386448`.

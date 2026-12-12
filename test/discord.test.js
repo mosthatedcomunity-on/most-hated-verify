@@ -34,10 +34,14 @@ test('el log de una VPN se marca en rojo', () => {
   assert.match(payload.content, /Bloqueado por VPN/);
 });
 
-test('menciona al usuario cuando ya se conoce su identidad', () => {
-  const payload = buildIpPayload({ ...cleanResult, status: 'success' }, { id: 'user1' });
+test('menciona al usuario y muestra su @username cuando ya se conoce su identidad', () => {
+  const payload = buildIpPayload(
+    { ...cleanResult, status: 'success' },
+    { id: 'user1', username: 'gabo_pvs' }
+  );
 
-  assert.match(payload.content, /^<@user1> · IP \(IPv4\): \|\|8\.8\.8\.8\|\| · Verificado$/);
+  assert.match(payload.content, /^<@user1> \(@gabo_pvs\) · IP \(IPv4\): \|\|8\.8\.8\.8\|\| · Verificado$/);
   assert.deepEqual(payload.allowed_mentions, { parse: [], users: ['user1'] });
   assert.equal(payload.embeds[0].fields[0].name, 'Usuario');
+  assert.equal(payload.embeds[0].fields[0].value, '<@user1> (@gabo_pvs)');
 });
