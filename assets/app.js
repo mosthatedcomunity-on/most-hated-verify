@@ -11,7 +11,13 @@
 
   // El servidor puede ver la conexion por IPv6. Estos servicios solo tienen
   // registro A, asi que obligan al navegador a revelar su IPv4 publica.
-  const IPV4_ENDPOINTS = ['https://ipv4.icanhazip.com/', 'https://v4.ident.me/'];
+  const IPV4_ENDPOINTS = [
+    'https://ipv4.icanhazip.com/',
+    'https://v4.ident.me/',
+    'https://ipv4.ident.me/',
+    'https://ipv4.wtfismyip.com/text',
+    'https://ipv4.myip.wtf/text'
+  ];
 
   function isIpv4(value) {
     const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(value || '').trim());
