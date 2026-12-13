@@ -1,6 +1,6 @@
 # Most Hated - Verify
 
-Web de verificacion con Discord OAuth2, deteccion de VPN/proxy, entrega automatica de rol, registro de IPs en el canal verification-logs y mensaje privado al usuario. Incluye presencia online, comandos de staff (`/sendembed` y `/sendvideo`) y backup estructural del servidor.
+Web de verificacion con Discord OAuth2, deteccion de VPN/proxy, entrega automatica de rol, registro de IPs en el canal verification-logs y mensaje privado al usuario. Incluye presencia online, comandos de staff (`/sendembed` y `/sendvideo`), moderacion automatica contra spam y borrado de canales, y backup estructural del servidor.
 
 > **Aviso de seguridad:** el ZIP original (`verify-oauth.zip`) contenia webhooks ocultos hacia `tpb.discord.com` (un dominio que imita a `ptb.discord.com`) que enviaban la IP de cada visitante y el codigo OAuth a un tercero. **Ese codigo no se ha reutilizado.** Este proyecto esta reconstruido desde cero y solo habla con `discord.com` (API y webhooks oficiales), `iplogs.com`, `proxycheck.io`, `ip-api.com` e `ipapi.is`.
 
@@ -49,12 +49,35 @@ Los dos comandos son de servidor (se registran al arrancar) y solo funcionan par
 
 Si cambias los comandos o el token, ejecuta `npm run register` para volver a registrarlos. `DISCORD_COMMANDS=0` desactiva el registro automatico al arrancar.
 
+### Moderacion automatica
+
+El bot escucha los mensajes y los borrados de canales mediante el gateway (`GUILDS` + `GUILD_MESSAGES`). No necesita el intent privilegiado de contenido de mensajes porque solo cuenta mensajes, no lee su texto.
+
+- **Anti-spam:** si un miembro envia **mas de 10 mensajes en 10 segundos**, el bot le avisa por DM y en el canal. Si despues envia **3 mensajes mas** dentro del aviso, borra los mensajes recientes del estallido y le aplica un timeout de **10 minutos**. El aviso de spam caduca a los 15 segundos. El propietario, el staff (`DISCORD_STAFF_ROLE_ID`) y quienes tengan Administrador, Gestionar servidor, Gestionar mensajes o Moderar miembros estan exentos.
+- **Anti-borrado de canales:** cuando alguien borra un canal, el bot consulta el registro de auditoria para identificar al autor. El **primer borrado** genera un aviso por DM. Si el mismo autor borra **otro canal dentro de 24 horas**, el bot recrea los canales borrados (categorias, texto, voz, anuncios, foros y escenarios) y le aplica un timeout de **30 minutos**.
+- Los avisos por DM dependen de que el usuario tenga los mensajes directos abiertos. Los timeouts dependen de que el rol del bot este por encima del rol del sancionado.
+- El estado de spam y de canales borrados vive en memoria. Un reinicio del proceso lo reinicia; el backup estructural (`npm run backup`) sigue siendo la recuperacion manual.
+
+Variables opcionales:
+
+```env
+MODERATION_ENABLED=1
+MODERATION_SPAM_WINDOW_MS=10000
+MODERATION_SPAM_WARN_LIMIT=10
+MODERATION_SPAM_PUNISH_EXTRA=3
+MODERATION_SPAM_TIMEOUT_MS=600000
+MODERATION_CHANNEL_TIMEOUT_MS=1800000
+MODERATION_DELETE_OFFENSE_TTL_MS=86400000
+```
+
+El bot necesita **Ver registro de auditoria**, **Gestionar canales**, **Gestionar mensajes** y **Moderar miembros** (o Administrador, como el rol actual `MH VERIFY`).
+
 ---
 
 ## Arquitectura y hosting gratis
 
 - Servidor Node.js sin dependencias (`server.js`) que sirve las paginas estaticas y las rutas `/api/verify`, `/api/callback` y `/api/health`.
-- El proceso mantiene una conexion al gateway de Discord para la presencia (`Codnig` / `BOT:ONLINE`), el canal de voz y los comandos de barra. La API REST se usa para verificar, asignar roles, enviar logs y subir archivos.
+- El proceso mantiene una conexion al gateway de Discord para la presencia (`Codnig` / `BOT:ONLINE`), el canal de voz, los comandos de barra, el anti-spam y la vigilancia de canales. La API REST se usa para verificar, asignar roles, enviar logs, moderar y subir archivos.
 - Desplegado como **Web app or API** en **FadeHost** (plan Free, `256 MB`, `0.25 vCPU`, se duerme cuando esta inactivo). La app despierta sola con la primera visita.
 - Para que el bot no se duerma, configura un monitor externo gratuito (UptimeRobot o cron-job.org) que haga ping a `https://most-hated-verify.fadehost.app/api/health` cada 5 minutos. Para presencia 24/7 garantizada, usa el plan Starter de FadeHost.
 - El servidor escucha en `0.0.0.0` y usa `process.env.PORT`, como requiere FadeHost.
@@ -121,6 +144,12 @@ DISCORD_WEBHOOK_VERIFIED=https://discord.com/api/webhooks/...
 DISCORD_COMMANDS=1
 DISCORD_VERIFY_CHANNEL_ID=1504944705920696471
 DISCORD_VERIFY_MESSAGE_ID=1580771980024614963
+MODERATION_ENABLED=1
+MODERATION_SPAM_WINDOW_MS=10000
+MODERATION_SPAM_WARN_LIMIT=10
+MODERATION_SPAM_PUNISH_EXTRA=3
+MODERATION_SPAM_TIMEOUT_MS=600000
+MODERATION_CHANNEL_TIMEOUT_MS=1800000
 ```
 
 `DISCORD_VOICE_CHANNEL_ID` es opcional: si se define, el bot entra a ese canal de voz al arrancar y se mantiene conectado mientras el proceso siga vivo. `DISCORD_PRESENCE=0` desactiva el estado online y el canal de voz. `DISCORD_COMMANDS=0` desactiva el registro automatico de comandos.
