@@ -11,11 +11,20 @@ import {
   validateVideoAttachment
 } from '../lib/commands.js';
 
-test('registra /sendembed y /sendvideo', () => {
+test('registra /sendembed, /sendvideo, /ticketpanel y /bypass', () => {
   const commands = buildCommands();
-  assert.deepEqual(commands.map((command) => command.name), ['sendembed', 'sendvideo']);
+  assert.deepEqual(
+    commands.map((command) => command.name),
+    ['sendembed', 'sendvideo', 'ticketpanel', 'bypass']
+  );
   assert.equal(commands[0].options.find((option) => option.name === 'canal').required, true);
   assert.equal(commands[1].options.find((option) => option.name === 'video').required, true);
+  assert.equal(commands[2].options.length, 0);
+  assert.equal(commands[3].options.find((option) => option.name === 'usuario').required, true);
+  assert.deepEqual(
+    commands[3].options.find((option) => option.name === 'accion').choices.map((choice) => choice.value),
+    ['dar', 'quitar']
+  );
 });
 
 test('solo el rol de staff puede usar los comandos', () => {

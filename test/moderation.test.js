@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_INVITE_TIMEOUT_MS,
   buildChannelCreatePayload,
   createModerationService,
   createSpamTracker,
   findChannelDeleteEntries,
+  findDiscordInvite,
   isTrustedForSpam,
   memberPermissions
 } from '../lib/moderation.js';
@@ -211,7 +213,8 @@ function createFakeService({ channels = [], ...overrides } = {}) {
     if (method === 'GET' && path === '/guilds/guild1/roles') {
       return [
         { id: 'guild1', permissions: '0' },
-        { id: 'staff', permissions: '8' }
+        { id: 'staff', permissions: '8' },
+        { id: 'bypass', name: 'Bypass', permissions: '0' }
       ];
     }
     if (method === 'GET' && path.startsWith('/guilds/guild1/members/')) {
@@ -221,6 +224,8 @@ function createFakeService({ channels = [], ...overrides } = {}) {
       return { id: `new-${options.body.name}`, ...options.body };
     }
     if (method === 'PATCH' && path.startsWith('/guilds/guild1/members/')) return {};
+    if (method === 'PATCH' && path.startsWith('/channels/')) return {};
+    if (method === 'DELETE' && path.startsWith('/channels/') && path.includes('/messages/')) return null;
     if (method === 'POST' && path.startsWith('/channels/') && path.endsWith('/messages')) return { id: 'warning' };
     if (method === 'POST' && path.endsWith('/messages/bulk-delete')) return null;
     throw new Error(`Peticion inesperada: ${method} ${path}`);
@@ -399,6 +404,132 @@ test('borrar una categoria cuenta como un solo aviso y conserva sus hijos', asyn
   assert.deepEqual(created.map((call) => call.body.name).sort(), ['Categoria', 'child-one', 'otro']);
   assert.equal(fake.dms.length, 2);
   assert.match(fake.dms[1].content, /Se restauraron 3 canales/);
+});
+
+test('aplica slowmode de 1 segundo a los canales de texto nuevos o modificados', async () => {
+  const fake = createFakeService();
+  await fake.service.start({ botId: 'bot1' });
+
+  await fake.service.handleChannelCreate({
+    id: 'text1',
+    guild_id: 'guild1',
+    type: 0,
+    rate_limit_per_user: 0
+  });
+
+  const patch = fake.calls.find((call) => call.method === 'PATCH' && call.path === '/channels/text1');
+  assert.ok(patch);
+  assert.equal(patch.body.rate_limit_per_user, 1);
+
+  await fake.service.handleChannelUpdate({
+    id: 'text2',
+    guild_id: 'guild1',
+    type: 5,
+    rate_limit_per_user: 1
+  });
+
+  assert.equal(
+    fake.calls.filter((call) => call.method === 'PATCH' && call.path === '/channels/text2').length,
+    0
+  );
+
+  await fake.service.handleChannelCreate({
+    id: 'voice1',
+    guild_id: 'guild1',
+    type: 2,
+    bitrate: 64000
+  });
+
+  assert.equal(
+    fake.calls.filter((call) => call.method === 'PATCH' && call.path === '/channels/voice1').length,
+    0
+  );
+});
+
+test('detecta enlaces de invitacion de Discord y no confunde otros enlaces', () => {
+  assert.equal(findDiscordInvite('mira https://discord.gg/abc123'), 'https://discord.gg/abc123');
+  assert.equal(findDiscordInvite('discord.com/invite/xyz'), 'discord.com/invite/xyz');
+  assert.equal(findDiscordInvite('https://discordapp.com/invite/abc'), 'https://discordapp.com/invite/abc');
+  assert.equal(findDiscordInvite('https://discord.com/developers/applications'), '');
+  assert.equal(findDiscordInvite('hola mundo'), '');
+});
+
+test('borra el enlace de invitacion, avisa y escala a 20 y 30 minutos', async () => {
+  const fake = createFakeService();
+  await fake.service.start({ botId: 'bot1' });
+
+  const author = { id: 'inviter', username: 'inviter' };
+  const message = (id) => ({
+    id,
+    guild_id: 'guild1',
+    channel_id: 'chan1',
+    author,
+    member: { roles: [] },
+    content: 'unete https://discord.gg/abc123'
+  });
+
+  await fake.service.handleMessageCreate(message('m1'));
+  await fake.service.flush();
+
+  assert.ok(fake.calls.some((call) => (
+    call.method === 'DELETE' && call.path === '/channels/chan1/messages/m1'
+  )));
+  assert.equal(fake.dms.length, 1);
+  assert.match(fake.dms[0].content, /Enlace de Discord eliminado/);
+  assert.match(fake.dms[0].content, /20 minutos/);
+  assert.equal(fake.calls.filter((call) => call.method === 'PATCH').length, 0);
+
+  fake.advance(1000);
+  await fake.service.handleMessageCreate(message('m2'));
+  await fake.service.flush();
+
+  const firstTimeout = fake.calls.find((call) => call.method === 'PATCH' && call.path === '/guilds/guild1/members/inviter');
+  assert.ok(firstTimeout);
+  const firstMinutes = Math.round(
+    (Date.parse(firstTimeout.body.communication_disabled_until) - fake.at()) / 60000
+  );
+  assert.equal(firstMinutes, DEFAULT_INVITE_TIMEOUT_MS / 60000);
+
+  fake.advance(1000);
+  await fake.service.handleMessageCreate(message('m3'));
+  await fake.service.flush();
+
+  const timeouts = fake.calls.filter((call) => call.method === 'PATCH' && call.path === '/guilds/guild1/members/inviter');
+  assert.equal(timeouts.length, 2);
+  const repeatMinutes = Math.round(
+    (Date.parse(timeouts[1].body.communication_disabled_until) - fake.at()) / 60000
+  );
+  assert.equal(repeatMinutes, 30);
+  assert.equal(fake.dms.length, 3);
+  assert.match(fake.dms[2].content, /30 minutos/);
+});
+
+test('los administradores y el rol Bypass no son sancionados por enlaces', async () => {
+  const fake = createFakeService();
+  await fake.service.start({ botId: 'bot1' });
+
+  await fake.service.handleMessageCreate({
+    id: 'admin1',
+    guild_id: 'guild1',
+    channel_id: 'chan1',
+    author: { id: 'admin', username: 'admin' },
+    member: { permissions: '8', roles: [] },
+    content: 'https://discord.gg/abc123'
+  });
+
+  await fake.service.handleMessageCreate({
+    id: 'bypass1',
+    guild_id: 'guild1',
+    channel_id: 'chan1',
+    author: { id: 'bypasser', username: 'bypasser' },
+    member: { roles: ['bypass'] },
+    content: 'https://discord.gg/abc123'
+  });
+
+  await fake.service.flush();
+
+  assert.equal(fake.calls.filter((call) => call.method === 'DELETE').length, 0);
+  assert.equal(fake.dms.length, 0);
 });
 
 test('el spam avisa, borra los mensajes y aplica timeout al continuar', async () => {

@@ -42,21 +42,25 @@ Web de verificacion con Discord OAuth2, deteccion de VPN/proxy, entrega automati
 
 ### Comandos de staff
 
-Los dos comandos son de servidor (se registran al arrancar) y solo funcionan para miembros con el rol `1504944526010089626`. La comprobacion se hace en el servidor, no solo en la interfaz de Discord.
+Los comandos son de servidor (se registran al arrancar). `/sendembed` y `/sendvideo` siguen restringidos al rol `1504944526010089626`. `/ticketpanel` y `/bypass` aceptan ese rol, administradores o el propietario. La comprobacion se hace en el servidor, no solo en la interfaz de Discord.
 
 - `/sendembed`: envia un embed a un canal con titulo, descripcion, color, footer, mensaje e imagen opcional (max. 8 MB).
 - `/sendvideo`: recibe un video adjunto (MP4, MOV, WEBM, MKV, AVI o M4V; max. 25 MB), lo descarga y lo vuelve a subir al canal indicado. Si no se indica canal, se usa el actual.
+- `/ticketpanel`: publica o actualiza el panel **MH TICKETS**.
+- `/bypass`: asigna o retira el rol **Bypass**.
 
 Si cambias los comandos o el token, ejecuta `npm run register` para volver a registrarlos. `DISCORD_COMMANDS=0` desactiva el registro automatico al arrancar.
 
 ### Moderacion automatica
 
-El bot escucha los mensajes y los borrados de canales mediante el gateway (`GUILDS` + `GUILD_MESSAGES`). No necesita el intent privilegiado de contenido de mensajes porque solo cuenta mensajes, no lee su texto.
+El bot escucha los mensajes y los borrados de canales mediante el gateway (`GUILDS` + `GUILD_MESSAGES`). Tambien necesita el intent privilegiado **`MESSAGE_CONTENT`** para leer el contenido de los mensajes, detectar enlaces de invitacion y alimentar al asistente de tickets. En el Discord Developer Portal, activa `Message Content Intent` en **Bot -> Privileged Gateway Intents**.
 
-- **Anti-spam:** si un miembro envia **mas de 10 mensajes en 10 segundos**, el bot le avisa por DM y en el canal. Si despues envia **3 mensajes mas** dentro del aviso, borra los mensajes recientes del estallido y le aplica un timeout de **10 minutos**. El aviso de spam caduca a los 15 segundos. El propietario, el staff (`DISCORD_STAFF_ROLE_ID`) y quienes tengan Administrador, Gestionar servidor, Gestionar mensajes o Moderar miembros estan exentos.
+- **Anti-spam:** si un miembro envia **mas de 10 mensajes en 10 segundos**, el bot le avisa por DM y en el canal. Si despues envia **3 mensajes mas** dentro del aviso, borra los mensajes recientes del estallido y le aplica un timeout de **10 minutos**. El aviso de spam caduca a los 15 segundos. El propietario, el staff (`DISCORD_STAFF_ROLE_ID`), quienes tengan Administrador, Gestionar servidor, Gestionar mensajes o Moderar miembros, y el rol **Bypass** estan exentos.
 - **Anti-borrado de canales:** cuando alguien borra un canal, el bot consulta el registro de auditoria para identificar al autor. El **primer borrado** genera un aviso por DM. Si el mismo autor borra **otro canal dentro de 24 horas**, el bot recrea los canales borrados (categorias, texto, voz, anuncios, foros y escenarios) y le aplica un timeout de **30 minutos**.
+- **Enlaces de invitacion de Discord:** los enlaces `discord.gg/...`, `discord.com/invite/...`, `discordapp.com/invite/...` y `discord.me/...` se eliminan. El **primer aviso** llega por DM; en el **segundo** se aplica un timeout de **20 minutos** y en el **tercero y siguientes**, de **30 minutos**. El propietario, los administradores y el rol **Bypass** estan exentos. El staff normal no esta exento salvo que tenga Administrador.
+- **Slowmode:** todos los canales de texto, anuncios, foros y media mantienen **1 segundo** de slowmode. El bot lo corrige al crear o actualizar un canal. Los canales de voz no admiten slowmode en Discord.
 - Los avisos por DM dependen de que el usuario tenga los mensajes directos abiertos. Los timeouts dependen de que el rol del bot este por encima del rol del sancionado.
-- El estado de spam y de canales borrados vive en memoria. Un reinicio del proceso lo reinicia; el backup estructural (`npm run backup`) sigue siendo la recuperacion manual.
+- El estado de spam, enlaces y canales borrados vive en memoria. Un reinicio del proceso lo reinicia; el backup estructural (`npm run backup`) sigue siendo la recuperacion manual.
 
 Variables opcionales:
 
@@ -68,16 +72,52 @@ MODERATION_SPAM_PUNISH_EXTRA=3
 MODERATION_SPAM_TIMEOUT_MS=600000
 MODERATION_CHANNEL_TIMEOUT_MS=1800000
 MODERATION_DELETE_OFFENSE_TTL_MS=86400000
+MODERATION_INVITE_TIMEOUT_MS=1200000
+MODERATION_INVITE_REPEAT_TIMEOUT_MS=1800000
+MODERATION_SLOWMODE_SECONDS=1
 ```
 
-El bot necesita **Ver registro de auditoria**, **Gestionar canales**, **Gestionar mensajes** y **Moderar miembros** (o Administrador, como el rol actual `MH VERIFY`).
+El bot necesita **Ver registro de auditoria**, **Gestionar canales**, **Gestionar mensajes**, **Gestionar roles** y **Moderar miembros** (o Administrador, como el rol actual `MH VERIFY`).
+
+### Tickets
+
+- El panel **MH TICKETS** se publica en el canal `1507435065020514449` y se fija automaticamente. Se puede volver a publicar o actualizar con `/ticketpanel` (staff o administrador).
+- El panel copia el diseno y las imagenes del panel original, y ofrece cuatro botones: **Reclamación**, **Compra**, **Partner** y **Soporte**.
+- Al pulsar un boton se crea un canal privado dentro de la categoria correspondiente. Solo lo ven el creador, el rol **Tickets perms**, el staff, **Bypass** y el bot. Al crearlo se menciona a **Tickets perms**.
+- El boton **Cerrar ticket** elimina el canal. Tambien puede cerrarlo el staff.
+- El asistente virtual responde a los mensajes de los usuarios dentro del ticket. No responde a staff ni a otros bots. Si no puede contactar con el proveedor de IA, avisa una sola vez cada 10 minutos.
+- Las imagenes del panel se sirven desde `/assets/ticket/banner.jpg` y `/assets/ticket/thumb.png`. Si cambias de dominio, define `TICKET_ASSET_BASE_URL` o `PUBLIC_BASE_URL`.
+
+Comandos:
+
+- `/ticketpanel`: publica o actualiza el panel y lo fija.
+- `/bypass usuario:<usuario> accion:<dar|quitar>`: asigna o retira el rol **Bypass**. Solo staff o administradores.
+
+El rol **Bypass** se crea sin permisos peligrosos de Discord. Su funcion es saltarse las protecciones del bot (anti-spam, enlaces de invitacion y anti-borrado de canales), no conceder Administrador. Si quieres que tambien pueda gestionar mensajes o canales, ajusta sus permisos manualmente en Discord.
+
+Variables de tickets e IA:
+
+```env
+DISCORD_TICKET_CHANNEL_ID=1507435065020514449
+TICKETS_ENABLED=1
+TICKETS_AUTO_PANEL=1
+TICKET_ASSET_BASE_URL=
+AI_ENABLED=1
+AI_API_URL=https://text.pollinations.ai/openai
+AI_MODEL=openai
+AI_API_KEY=
+AI_DEBOUNCE_MS=1200
+AI_COOLDOWN_MS=4000
+```
+
+El proveedor de IA por defecto es el endpoint publico de Pollinations, que no requiere clave. **Aviso de privacidad:** los mensajes del ticket se envian a ese proveedor externo para generar la respuesta. Si no quieres compartir esos datos, define un proveedor propio en `AI_API_URL`/`AI_API_KEY` o pon `AI_ENABLED=0`.
 
 ---
 
 ## Arquitectura y hosting gratis
 
 - Servidor Node.js sin dependencias (`server.js`) que sirve las paginas estaticas y las rutas `/api/verify`, `/api/callback` y `/api/health`.
-- El proceso mantiene una conexion al gateway de Discord para la presencia (`Codnig` / `BOT:ONLINE`), el canal de voz, los comandos de barra, el anti-spam y la vigilancia de canales. La API REST se usa para verificar, asignar roles, enviar logs, moderar y subir archivos.
+- El proceso mantiene una conexion al gateway de Discord para la presencia (`Codnig` / `BOT:ONLINE`), el canal de voz, los comandos de barra, el anti-spam, la vigilancia de canales y el sistema de tickets con IA. La API REST se usa para verificar, asignar roles, enviar logs, moderar, crear canales de ticket y subir archivos.
 - Desplegado como **Web app or API** en **FadeHost** (plan Free, `256 MB`, `0.25 vCPU`, se duerme cuando esta inactivo). La app despierta sola con la primera visita.
 - Para que el bot no se duerma, configura un monitor externo gratuito (UptimeRobot o cron-job.org) que haga ping a `https://most-hated-verify.fadehost.app/api/health` cada 5 minutos. Para presencia 24/7 garantizada, usa el plan Starter de FadeHost.
 - El servidor escucha en `0.0.0.0` y usa `process.env.PORT`, como requiere FadeHost.
@@ -150,6 +190,18 @@ MODERATION_SPAM_WARN_LIMIT=10
 MODERATION_SPAM_PUNISH_EXTRA=3
 MODERATION_SPAM_TIMEOUT_MS=600000
 MODERATION_CHANNEL_TIMEOUT_MS=1800000
+MODERATION_DELETE_OFFENSE_TTL_MS=86400000
+MODERATION_INVITE_TIMEOUT_MS=1200000
+MODERATION_INVITE_REPEAT_TIMEOUT_MS=1800000
+MODERATION_SLOWMODE_SECONDS=1
+DISCORD_TICKET_CHANNEL_ID=1507435065020514449
+TICKETS_ENABLED=1
+TICKETS_AUTO_PANEL=1
+TICKET_ASSET_BASE_URL=
+AI_ENABLED=1
+AI_API_URL=https://text.pollinations.ai/openai
+AI_MODEL=openai
+AI_API_KEY=
 ```
 
 `DISCORD_VOICE_CHANNEL_ID` es opcional: si se define, el bot entra a ese canal de voz al arrancar y se mantiene conectado mientras el proceso siga vivo. `DISCORD_PRESENCE=0` desactiva el estado online y el canal de voz. `DISCORD_COMMANDS=0` desactiva el registro automatico de comandos.

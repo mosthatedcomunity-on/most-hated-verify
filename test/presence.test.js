@@ -5,6 +5,7 @@ import {
   buildIdentify,
   buildVoiceState,
   GATEWAY_INTENTS,
+  MESSAGE_CONTENT_INTENT,
   PRESENCE_ACTIVITY,
   PRESENCE_STATE
 } from '../lib/presence.js';
@@ -23,13 +24,14 @@ test('el estado del bot es online con la actividad y el texto pedidos', () => {
   assert.equal(custom.state, PRESENCE_STATE);
 });
 
-test('identify incluye el token, los intents de guilds y mensajes y el estado inicial', () => {
+test('identify incluye el token, los intents de guilds, mensajes y contenido, y el estado inicial', () => {
   const identify = buildIdentify('token-de-prueba');
 
   assert.equal(identify.op, 2);
   assert.equal(identify.d.token, 'token-de-prueba');
-  assert.equal(identify.d.intents, 513);
+  assert.equal(MESSAGE_CONTENT_INTENT, 1 << 15);
   assert.equal(identify.d.intents, GATEWAY_INTENTS);
+  assert.equal(identify.d.intents, 1 + (1 << 9) + (1 << 15));
   assert.equal(identify.d.presence.status, 'online');
   assert.equal(identify.d.presence.activities[0].name, 'Codnig');
 });
