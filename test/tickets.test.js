@@ -7,6 +7,7 @@ import {
   TICKET_PANEL_TITLE,
   buildAiMessages,
   buildCategoryPermissionOverwrites,
+  buildLocalAnswer,
   buildPanelComponents,
   buildPanelEmbed,
   buildTicketChannelName,
@@ -131,11 +132,26 @@ test('la IA recibe el historial del ticket y extrae la respuesta', () => {
   assert.equal(extractAiText({}), '');
 });
 
+test('la respuesta local cubre garantia, pagos y partner', () => {
+  const warranty = buildLocalAnswer({
+    ticketOption: { label: 'Compra', value: 'compra' },
+    history: [{ author: { id: 'user1' }, content: '¿El producto incluye garantía?' }]
+  });
+  assert.match(warranty, /garantía/i);
+  assert.match(warranty, /staff/i);
+
+  const partner = buildLocalAnswer({
+    ticketOption: { label: 'Partner', value: 'partner' },
+    history: [{ author: { id: 'user1' }, content: 'Quiero ser partner de MH' }]
+  });
+  assert.match(partner, /colaboración/i);
+});
+
 test('el boton de cerrar tiene un id estable', () => {
   assert.equal(TICKET_CLOSE_ID, 'mh:ticket:close');
 });
 
-function createFakeDiscord() {
+function createFakeDiscord(options = {}) {
   const calls = [];
   const failures = [];
   const responses = [];
@@ -236,6 +252,7 @@ function createFakeDiscord() {
     guildId: 'g1',
     botId: 'bot',
     ticketChannelId: 'panel',
+    aiModel: options.aiModel,
     request,
     createResponse: async (config, interaction, payload) => {
       responses.push(payload);
@@ -248,11 +265,11 @@ function createFakeDiscord() {
       return timers.length;
     },
     clearTimeoutFn: () => {},
-    fetch: async () => ({
+    fetch: options.fetch || (async () => ({
       ok: true,
       status: 200,
       text: async () => JSON.stringify({ choices: [{ message: { content: 'Revisa el canal de soporte.' } }] })
-    }),
+    })),
     logger: {
       log: () => {},
       warn: () => {},
@@ -422,6 +439,104 @@ test('la IA responde al creador del ticket aunque tenga rol de staff', async () 
     && String(call.body?.content || '').startsWith('🤖')
   ));
   assert.ok(ai, 'la IA debe responder al creador del ticket');
+});
+
+test('la IA reintenta con openai si el modelo configurado no existe', async () => {
+  const models = [];
+  const fake = createFakeDiscord({
+    aiModel: 'openai-fast',
+    fetch: async (_url, init) => {
+      const body = JSON.parse(init.body);
+      models.push(body.model);
+      if (body.model !== 'openai') {
+        return {
+          ok: false,
+          status: 400,
+          text: async () => JSON.stringify({
+            error: { message: 'Invalid model or alias: "openai/gpt-6-luna:classic"' }
+          })
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({
+          choices: [{ message: { content: 'Respuesta de respaldo.' } }]
+        })
+      };
+    }
+  });
+  await fake.service.start({ botId: 'bot' });
+  await openTestTicket(fake);
+
+  const ticketId = fake.service.state.ticketChannelIds.values().next().value;
+  fake.timers.length = 0;
+  fake.calls.length = 0;
+  fake.state.history = [{
+    id: 'history1',
+    guild_id: 'g1',
+    channel_id: ticketId,
+    author: { id: 'user1', username: 'Gabo' },
+    content: 'Necesito ayuda'
+  }];
+
+  await fake.service.handleMessageCreate({
+    id: 'message1',
+    guild_id: 'g1',
+    channel_id: ticketId,
+    author: { id: 'user1', username: 'Gabo' },
+    content: 'Necesito ayuda'
+  });
+  await fake.timers.shift()();
+
+  assert.deepEqual(models, ['openai-fast', 'openai']);
+  const ai = fake.calls.find((call) => (
+    call.method === 'POST'
+    && call.path === `/channels/${ticketId}/messages`
+    && String(call.body?.content || '').startsWith('🤖')
+  ));
+  assert.ok(ai, 'la IA debe responder tras corregir el modelo');
+  assert.match(ai.body.content, /Respuesta de respaldo/);
+});
+
+test('la IA publica una guia local si el proveedor no responde', async () => {
+  const fake = createFakeDiscord({
+    fetch: async () => ({
+      ok: false,
+      status: 503,
+      text: async () => 'Service unavailable'
+    })
+  });
+  await fake.service.start({ botId: 'bot' });
+  await openTestTicket(fake);
+
+  const ticketId = fake.service.state.ticketChannelIds.values().next().value;
+  fake.timers.length = 0;
+  fake.calls.length = 0;
+  fake.state.history = [{
+    id: 'history1',
+    guild_id: 'g1',
+    channel_id: ticketId,
+    author: { id: 'user1', username: 'Gabo' },
+    content: 'No puedo entrar al servidor'
+  }];
+
+  await fake.service.handleMessageCreate({
+    id: 'message1',
+    guild_id: 'g1',
+    channel_id: ticketId,
+    author: { id: 'user1', username: 'Gabo' },
+    content: 'No puedo entrar al servidor'
+  });
+  await fake.timers.shift()();
+
+  const ai = fake.calls.find((call) => (
+    call.method === 'POST'
+    && call.path === `/channels/${ticketId}/messages`
+    && String(call.body?.content || '').startsWith('🤖')
+  ));
+  assert.ok(ai, 'la IA debe publicar una guia local');
+  assert.match(ai.body.content, /staff|usuario/i);
 });
 
 test('la IA usa el historial del ticket y publica la respuesta', async () => {

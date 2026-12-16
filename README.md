@@ -104,7 +104,7 @@ TICKETS_AUTO_PANEL=1
 TICKET_ASSET_BASE_URL=
 AI_ENABLED=1
 AI_API_URL=https://text.pollinations.ai/openai
-AI_MODEL=openai-fast
+AI_MODEL=openai
 AI_API_KEY=
 AI_DEBOUNCE_MS=1200
 AI_COOLDOWN_MS=45000
@@ -200,7 +200,7 @@ TICKETS_AUTO_PANEL=1
 TICKET_ASSET_BASE_URL=
 AI_ENABLED=1
 AI_API_URL=https://text.pollinations.ai/openai
-AI_MODEL=openai-fast
+AI_MODEL=openai
 AI_API_KEY=
 ```
 
