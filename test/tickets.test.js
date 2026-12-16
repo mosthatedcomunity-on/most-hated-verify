@@ -14,6 +14,7 @@ import {
   buildTicketPermissionOverwrites,
   createTicketService,
   extractAiText,
+  parseAiFallbacks,
   resolveAssetBaseUrl,
   slugifyUsername
 } from '../lib/tickets.js';
@@ -253,6 +254,8 @@ function createFakeDiscord(options = {}) {
     botId: 'bot',
     ticketChannelId: 'panel',
     aiModel: options.aiModel,
+    aiApiUrl: options.aiApiUrl,
+    aiFallbacks: options.aiFallbacks,
     request,
     createResponse: async (config, interaction, payload) => {
       responses.push(payload);
@@ -497,6 +500,76 @@ test('la IA reintenta con openai si el modelo configurado no existe', async () =
   ));
   assert.ok(ai, 'la IA debe responder tras corregir el modelo');
   assert.match(ai.body.content, /Respuesta de respaldo/);
+});
+
+test('parsea los proveedores de respaldo de la IA', () => {
+  assert.deepEqual(
+    parseAiFallbacks('https://a.test/v1|modelo-a, https://b.test/v1'),
+    [
+      { url: 'https://a.test/v1', model: 'modelo-a' },
+      { url: 'https://b.test/v1', model: 'openai' }
+    ]
+  );
+  assert.deepEqual(parseAiFallbacks(''), []);
+  assert.deepEqual(parseAiFallbacks('ftp://no-valido'), []);
+});
+
+test('la IA usa un proveedor de respaldo si el principal falla', async () => {
+  const urls = [];
+  const fake = createFakeDiscord({
+    aiApiUrl: 'https://primary.test/v1/chat/completions',
+    aiModel: 'auto',
+    aiFallbacks: [
+      { url: 'https://backup.test/v1/chat/completions', model: 'backup' }
+    ],
+    fetch: async (url) => {
+      urls.push(url);
+      if (url === 'https://primary.test/v1/chat/completions') {
+        return { ok: false, status: 403, text: async () => 'Forbidden' };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({
+          choices: [{ message: { content: 'Respuesta del respaldo.' } }]
+        })
+      };
+    }
+  });
+  await fake.service.start({ botId: 'bot' });
+  await openTestTicket(fake);
+
+  const ticketId = fake.service.state.ticketChannelIds.values().next().value;
+  fake.timers.length = 0;
+  fake.calls.length = 0;
+  fake.state.history = [{
+    id: 'history1',
+    guild_id: 'g1',
+    channel_id: ticketId,
+    author: { id: 'user1', username: 'Gabo' },
+    content: 'Necesito ayuda'
+  }];
+
+  await fake.service.handleMessageCreate({
+    id: 'message1',
+    guild_id: 'g1',
+    channel_id: ticketId,
+    author: { id: 'user1', username: 'Gabo' },
+    content: 'Necesito ayuda'
+  });
+  await fake.timers.shift()();
+
+  assert.deepEqual(urls, [
+    'https://primary.test/v1/chat/completions',
+    'https://backup.test/v1/chat/completions'
+  ]);
+  const ai = fake.calls.find((call) => (
+    call.method === 'POST'
+    && call.path === `/channels/${ticketId}/messages`
+    && String(call.body?.content || '').startsWith('🤖')
+  ));
+  assert.ok(ai, 'la IA debe responder usando el respaldo');
+  assert.match(ai.body.content, /Respuesta del respaldo/);
 });
 
 test('la IA publica una guia local si el proveedor no responde', async () => {

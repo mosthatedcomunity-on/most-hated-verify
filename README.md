@@ -106,11 +106,12 @@ AI_ENABLED=1
 AI_API_URL=https://text.pollinations.ai/openai
 AI_MODEL=openai
 AI_API_KEY=
+AI_FALLBACKS=
 AI_DEBOUNCE_MS=1200
 AI_COOLDOWN_MS=45000
 ```
 
-El proveedor de IA por defecto es el endpoint publico de Pollinations, que no requiere clave. **Aviso de privacidad:** los mensajes del ticket se envian a ese proveedor externo para generar la respuesta. Si no quieres compartir esos datos, define un proveedor propio en `AI_API_URL`/`AI_API_KEY` o pon `AI_ENABLED=0`.
+El proveedor de IA por defecto es el endpoint publico de Pollinations, que no requiere clave. **Aviso de privacidad:** los mensajes del ticket se envian a ese proveedor externo para generar la respuesta. Si no quieres compartir esos datos, define un proveedor propio en `AI_API_URL`/`AI_API_KEY` o pon `AI_ENABLED=0`. `AI_FALLBACKS` acepta una lista separada por comas con formato `url|modelo`; si el proveedor principal falla, el bot prueba esos respaldos en orden antes de usar la guia local.
 
 ---
 
@@ -119,7 +120,7 @@ El proveedor de IA por defecto es el endpoint publico de Pollinations, que no re
 - Servidor Node.js (ESM) con una unica dependencia nativa, `@snazzah/davey`, que implementa el cifrado DAVE exigido por Discord para el canal de voz. Sirve las paginas estaticas y las rutas `/api/verify`, `/api/callback` y `/api/health`.
 - El proceso mantiene una conexion al gateway de Discord para la presencia (`Codnig` / `BOT:ONLINE`), el canal de voz (gateway v8, UDP y handshake DAVE), los comandos de barra, el anti-spam, la vigilancia de canales y el sistema de tickets con IA. La API REST se usa para verificar, asignar roles, enviar logs, moderar, crear canales de ticket y subir archivos.
 - Desplegado como **Web app or API** en **FadeHost** (plan Free, `256 MB`, `0.25 vCPU`, se duerme cuando esta inactivo). La app despierta sola con la primera visita.
-- Para que el bot no se duerma, configura un monitor externo gratuito (UptimeRobot o cron-job.org) que haga ping a `https://most-hated-verify.fadehost.app/api/health` cada 5 minutos. Para presencia 24/7 garantizada, usa el plan Starter de FadeHost.
+- Para que el bot no se duerma, el repo incluye el workflow `.github/workflows/keepalive.yml`, que hace ping a `https://most-hated-verify.fadehost.app/api/health` cada 5 minutos desde GitHub Actions. Tambien puedes usar UptimeRobot o cron-job.org. Para presencia 24/7 garantizada, usa el plan Starter de FadeHost.
 - El servidor escucha en `0.0.0.0` y usa `process.env.PORT`, como requiere FadeHost.
 
 Repo: https://github.com/mosthatedcomunity-on/most-hated-verify
@@ -202,6 +203,7 @@ AI_ENABLED=1
 AI_API_URL=https://text.pollinations.ai/openai
 AI_MODEL=openai
 AI_API_KEY=
+AI_FALLBACKS=
 ```
 
 `DISCORD_VOICE_CHANNEL_ID` es opcional: si se define, el bot entra a ese canal de voz al arrancar y se mantiene conectado mientras el proceso siga vivo. El cliente completa el handshake de voz v8 (identify, heartbeat, IP discovery UDP y select protocol) y el protocolo DAVE; sin `@snazzah/davey` instalado, Discord rechaza la conexion con el codigo `4017` porque el cifrado E2EE es obligatorio desde marzo de 2026. `DISCORD_PRESENCE=0` desactiva el estado online y el canal de voz. `DISCORD_COMMANDS=0` desactiva el registro automatico de comandos.
