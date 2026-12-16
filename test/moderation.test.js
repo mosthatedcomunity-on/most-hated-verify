@@ -382,7 +382,12 @@ test('borrar una categoria cuenta como un solo aviso y conserva sus hijos', asyn
   await fake.service.flush();
 
   assert.equal(fake.dms.length, 1);
-  assert.equal(fake.calls.filter((call) => call.method === 'PATCH').length, 0);
+  assert.equal(
+    fake.calls.filter((call) => (
+      call.method === 'PATCH' && call.path.startsWith('/guilds/guild1/members/')
+    )).length,
+    0
+  );
 
   fake.advance(1000);
   fake.auditEntries.push({
@@ -444,6 +449,24 @@ test('aplica slowmode de 1 segundo a los canales de texto nuevos o modificados',
     fake.calls.filter((call) => call.method === 'PATCH' && call.path === '/channels/voice1').length,
     0
   );
+});
+
+test('aplica slowmode a los canales existentes al arrancar', async () => {
+  const fake = createFakeService({
+    channels: [
+      { id: 'old1', guild_id: 'guild1', type: 0, rate_limit_per_user: 0 },
+      { id: 'old2', guild_id: 'guild1', type: 0, rate_limit_per_user: 1 },
+      { id: 'oldcat', guild_id: 'guild1', type: 4, rate_limit_per_user: 0 }
+    ]
+  });
+  await fake.service.start({ botId: 'bot1' });
+
+  const patches = fake.calls.filter((call) => (
+    call.method === 'PATCH' && call.path.startsWith('/channels/')
+  ));
+
+  assert.deepEqual(patches.map((call) => call.path), ['/channels/old1']);
+  assert.equal(patches[0].body.rate_limit_per_user, 1);
 });
 
 test('detecta enlaces de invitacion de Discord y no confunde otros enlaces', () => {

@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Verificacion Discord OAuth con deteccion de VPN, rol automatico y registro de IPs",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "start": "node server.js",
@@ -17,5 +17,8 @@
     "backup": "node scripts/backup-guild.js",
     "avatar": "node scripts/set-avatar.js",
     "deploy": "git push origin main"
+  },
+  "dependencies": {
+    "@snazzah/davey": "^0.2.1"
   }
 }
