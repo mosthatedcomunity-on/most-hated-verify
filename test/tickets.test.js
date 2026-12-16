@@ -385,6 +385,45 @@ test('la IA programa una respuesta para usuarios y no para el staff', async () =
   assert.equal(fake.timers.length, 1);
 });
 
+test('la IA responde al creador del ticket aunque tenga rol de staff', async () => {
+  const fake = createFakeDiscord();
+  await fake.service.start({ botId: 'bot' });
+  await openTestTicket(fake);
+
+  const ticketId = fake.service.state.ticketChannelIds.values().next().value;
+  fake.timers.length = 0;
+  fake.calls.length = 0;
+  fake.state.history = [{
+    id: 'history1',
+    guild_id: 'g1',
+    channel_id: ticketId,
+    author: { id: 'user1', username: 'Gabo' },
+    member: { user: { id: 'user1' }, roles: ['staff'] },
+    content: 'No puedo entrar al servidor'
+  }];
+
+  await fake.service.handleMessageCreate({
+    id: 'message1',
+    guild_id: 'g1',
+    channel_id: ticketId,
+    author: { id: 'user1', username: 'Gabo' },
+    member: { user: { id: 'user1' }, roles: ['staff'] },
+    content: 'No puedo entrar al servidor'
+  });
+
+  assert.equal(fake.timers.length, 1);
+
+  fake.calls.length = 0;
+  await fake.timers.shift()();
+
+  const ai = fake.calls.find((call) => (
+    call.method === 'POST'
+    && call.path === `/channels/${ticketId}/messages`
+    && String(call.body?.content || '').startsWith('🤖')
+  ));
+  assert.ok(ai, 'la IA debe responder al creador del ticket');
+});
+
 test('la IA usa el historial del ticket y publica la respuesta', async () => {
   const fake = createFakeDiscord();
   await fake.service.start({ botId: 'bot' });
